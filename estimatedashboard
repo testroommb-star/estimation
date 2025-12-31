@@ -1,0 +1,3491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estimation Dashboard with Cloud Sync</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f7fa;
+            color: #333;
+            font-size: 14px;
+        }
+        
+        .container {
+            max-width: 1800px;
+            margin: 0 auto;
+            background-color: white;
+            border-radius: 10px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.05);
+            overflow: hidden;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+            padding: 20px 30px;
+            position: relative;
+        }
+        
+        h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+        
+        .subtitle {
+            margin-top: 5px;
+            opacity: 0.8;
+            font-size: 14px;
+        }
+        
+        .sync-status {
+            position: absolute;
+            top: 20px;
+            right: 30px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+        }
+        
+        .sync-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #27ae60;
+            animation: pulse 2s infinite;
+        }
+        
+        .sync-indicator.syncing {
+            background-color: #f39c12;
+        }
+        
+        .sync-indicator.error {
+            background-color: #e74c3c;
+            animation: none;
+        }
+        
+        .tab-container {
+            display: flex;
+            border-bottom: 1px solid #ddd;
+            background-color: #f8f9fa;
+            padding: 0 30px;
+        }
+        
+        .tab {
+            padding: 12px 20px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            border-bottom: none;
+            background-color: transparent;
+            margin-right: 5px;
+            border-radius: 5px 5px 0 0;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        
+        .tab:hover {
+            background-color: #e9ecef;
+        }
+        
+        .tab.active {
+            background-color: white;
+            border-color: #ddd;
+            border-bottom: 1px solid white;
+            margin-bottom: -1px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        
+        .tab-content {
+            display: none;
+            padding: 0;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .project-info, .database-info {
+            padding: 20px 30px;
+            background-color: #f8f9fa;
+            border-bottom: 1px solid #eaeaea;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        
+        .info-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .info-group label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .info-group input, .info-group select, .info-group textarea {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .controls {
+            padding: 20px 30px;
+            background-color: white;
+            border-bottom: 1px solid #eaeaea;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            align-items: center;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background-color: #3498db;
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background-color: #2980b9;
+        }
+        
+        .btn-success {
+            background-color: #27ae60;
+            color: white;
+        }
+        
+        .btn-success:hover {
+            background-color: #219653;
+        }
+        
+        .btn-warning {
+            background-color: #f39c12;
+            color: white;
+        }
+        
+        .btn-warning:hover {
+            background-color: #e67e22;
+        }
+        
+        .btn-danger {
+            background-color: #e74c3c;
+            color: white;
+        }
+        
+        .btn-danger:hover {
+            background-color: #c0392b;
+        }
+        
+        .btn-info {
+            background-color: #17a2b8;
+            color: white;
+        }
+        
+        .btn-info:hover {
+            background-color: #138496;
+        }
+        
+        .btn-sm {
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+        
+        .dashboard-content {
+            padding: 20px 30px;
+            overflow-x: auto;
+        }
+        
+        .estimation-table-container {
+            width: 100%;
+            overflow-x: auto;
+            margin-bottom: 20px;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 1400px;
+        }
+        
+        @media print {
+            table {
+                min-width: auto !important;
+                width: 100% !important;
+                font-size: 12px !important;
+            }
+            
+            th, td {
+                padding: 8px 6px !important;
+                font-size: 12px !important;
+            }
+            
+            .print-table {
+                min-width: auto !important;
+                width: 100% !important;
+                transform: scale(0.95);
+                transform-origin: top left;
+            }
+        }
+        
+        th {
+            background-color: #f1f5f9;
+            padding: 12px 10px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 14px;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        td {
+            padding: 12px 10px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        
+        tr:hover {
+            background-color: #f8fafc;
+        }
+        
+        input[type="text"], input[type="number"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .rate-input {
+            width: 100%;
+            display: flex;
+            gap: 5px;
+        }
+        
+        .rate-input input {
+            flex: 1;
+        }
+        
+        .rate-input select {
+            width: 70px;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: white;
+        }
+        
+        .summary-section {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        
+        .charges-section {
+            flex: 1;
+            min-width: 400px;
+        }
+        
+        .total-section {
+            flex: 1;
+            min-width: 400px;
+        }
+        
+        .charges-item {
+            display: grid;
+            grid-template-columns: 1fr 2fr 80px;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        
+        .charge-formula {
+            font-size: 12px;
+            color: #666;
+            margin-top: 3px;
+        }
+        
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .total-row.final {
+            font-weight: bold;
+            font-size: 18px;
+            color: #2c3e50;
+            border-bottom: none;
+            border-top: 2px solid #ddd;
+            margin-top: 10px;
+            padding-top: 15px;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 5px;
+        }
+        
+        .remove-btn {
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            width: 30px;
+            height: 30px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        
+        .remove-btn:hover {
+            background-color: #c0392b;
+        }
+        
+        .projects-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .project-card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 20px;
+            background-color: white;
+            transition: all 0.3s;
+            cursor: pointer;
+            position: relative;
+        }
+        
+        .project-card:hover {
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transform: translateY(-2px);
+            border-color: #3498db;
+        }
+        
+        .project-card h3 {
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+            font-size: 18px;
+        }
+        
+        .project-card p {
+            margin: 5px 0;
+            font-size: 13px;
+            color: #666;
+        }
+        
+        .project-status {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        
+        .status-abstract {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .status-detail {
+            background-color: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            align-items: center;
+        }
+        
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .filter-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        .database-items {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .database-item {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            background-color: white;
+            position: relative;
+        }
+        
+        .database-item h4 {
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+        }
+        
+        .database-item p {
+            margin: 5px 0;
+            font-size: 13px;
+            color: #666;
+        }
+        
+        .database-rate-info {
+            background-color: #f8f9fa;
+            padding: 8px;
+            border-radius: 4px;
+            margin-top: 10px;
+            font-size: 12px;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        
+        .modal h2 {
+            margin-top: 0;
+            color: #2c3e50;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 10px;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            justify-content: flex-end;
+        }
+        
+        .gst-rate {
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-top: 3px;
+        }
+        
+        .rate-status {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-left: 5px;
+        }
+        
+        .rate-up {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .rate-down {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .rate-par {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        
+        .auto-save-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-left: auto;
+        }
+        
+        .auto-save-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background-color: #27ae60;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .data-fill-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+        }
+        
+        .data-fill-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        
+        .formula-help {
+            font-size: 12px;
+            color: #666;
+            margin-top: 5px;
+        }
+        
+        .formula-examples {
+            background-color: #f8f9fa;
+            border-left: 3px solid #3498db;
+            padding: 10px;
+            margin-top: 10px;
+            font-size: 12px;
+        }
+        
+        .sanction-info {
+            background-color: #e8f4fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 10px;
+            border-left: 4px solid #3498db;
+        }
+        
+        .search-box {
+            flex: 1;
+            max-width: 300px;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #7f8c8d;
+        }
+        
+        .empty-state h3 {
+            color: #95a5a6;
+        }
+        
+        .project-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .concern-letter-section {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+        }
+        
+        .concern-letter-section h3 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        
+        .letter-content {
+            background-color: white;
+            padding: 30px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            margin-top: 15px;
+            min-height: 400px;
+            font-family: 'Times New Roman', serif;
+            line-height: 1.6;
+        }
+        
+        .letter-header {
+            text-align: center;
+            margin-bottom: 40px;
+            border-bottom: 2px solid #333;
+            padding-bottom: 20px;
+        }
+        
+        .letter-body {
+            margin-bottom: 40px;
+        }
+        
+        .letter-footer {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 60px;
+        }
+        
+        .signature {
+            width: 200px;
+            border-top: 1px solid #333;
+            padding-top: 10px;
+            text-align: center;
+        }
+        
+        .cloud-sync-section {
+            background-color: #e8f4fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 20px;
+            border: 1px solid #b3d9ff;
+        }
+        
+        .cloud-sync-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-top: 10px;
+        }
+        
+        .cloud-status {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 13px;
+        }
+        
+        .create-from-abstract {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #fff3cd;
+            border-radius: 5px;
+            border: 1px solid #ffeaa7;
+        }
+        
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            
+            body {
+                background-color: white;
+                padding: 10px;
+                font-size: 12px;
+            }
+            
+            .container {
+                box-shadow: none;
+                border: none;
+            }
+            
+            .dashboard-content {
+                padding: 10px;
+            }
+            
+            .summary-section {
+                page-break-inside: avoid;
+            }
+            
+            .concern-letter-section {
+                page-break-before: always;
+            }
+            
+            .letter-content {
+                border: none;
+                padding: 20px;
+            }
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background-color: #27ae60;
+            color: white;
+            border-radius: 5px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+            z-index: 1001;
+            display: none;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        .notification.error {
+            background-color: #e74c3c;
+        }
+        
+        .notification.warning {
+            background-color: #f39c12;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        .db-rate-input {
+            display: grid;
+            grid-template-columns: 1fr 100px 100px;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .toggle-sanction {
+            margin-top: 10px;
+        }
+        
+        .toggle-sanction label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .toggle-sanction input {
+            width: auto;
+        }
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <div class="notification" id="notification"></div>
+    
+    <div class="container">
+        <header>
+            <h1>Estimation Dashboard with Cloud Sync</h1>
+            <div class="subtitle">Create, manage multiple projects with cloud synchronization</div>
+            <div class="sync-status">
+                <div class="sync-indicator" id="syncIndicator"></div>
+                <span id="syncStatus">Local Storage</span>
+            </div>
+        </header>
+        
+        <div class="tab-container no-print">
+            <div class="tab active" data-tab="projects">Projects Dashboard</div>
+            <div class="tab" data-tab="estimation">Estimation</div>
+            <div class="tab" data-tab="database">Database</div>
+            <div class="tab" data-tab="new-project">New Project</div>
+            <div class="tab" data-tab="cloud-sync">Cloud Sync</div>
+        </div>
+        
+        <!-- Projects Dashboard Tab -->
+        <div id="projects" class="tab-content active">
+            <div class="controls">
+                <div class="search-box">
+                    <input type="text" id="projectSearch" placeholder="Search projects..." style="width: 100%;">
+                </div>
+                
+                <div class="filters">
+                    <div class="filter-group">
+                        <label for="filterYear">Financial Year</label>
+                        <select id="filterYear">
+                            <option value="">All Years</option>
+                            <option value="2023-24">2023-24</option>
+                            <option value="2024-25">2024-25</option>
+                            <option value="2025-26">2025-26</option>
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group">
+                        <label for="filterType">Project Type</label>
+                        <select id="filterType">
+                            <option value="">All Types</option>
+                            <option value="abstract">Abstract</option>
+                            <option value="detail">Detail</option>
+                        </select>
+                    </div>
+                    
+                    <div class="filter-group">
+                        <label for="filterPlanHead">Plan Head</label>
+                        <input type="text" id="filterPlanHead" placeholder="Filter by plan head">
+                    </div>
+                    
+                    <button class="btn btn-primary" id="applyFilters">Apply Filters</button>
+                    <button class="btn" id="clearFilters">Clear Filters</button>
+                </div>
+            </div>
+            
+            <div class="dashboard-content">
+                <div id="projectsGrid" class="projects-grid">
+                    <!-- Projects will be loaded here -->
+                </div>
+                
+                <div id="noProjectsMessage" class="empty-state" style="display: none;">
+                    <h3>No Projects Found</h3>
+                    <p>Create your first project by clicking on "New Project" tab.</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Estimation Tab -->
+        <div id="estimation" class="tab-content">
+            <div id="estimationHeader" class="controls no-print">
+                <h3 style="margin: 0; flex: 1;" id="currentProjectTitle">No Project Selected</h3>
+                <button class="btn btn-primary" id="addRowBtn">Add Item</button>
+                <button class="btn btn-success" id="saveEstimationBtn">Save Estimation</button>
+                <button class="btn btn-info" id="backToProjectsBtn">Back to Projects</button>
+                <button class="btn btn-warning" id="printPdfBtn">Print/PDF</button>
+                <button class="btn btn-warning" id="exportExcelBtn">Export Excel</button>
+                <button class="btn btn-info" id="generateLetterBtn">Generate Concern Letter</button>
+                
+                <div class="input-group">
+                    <label for="gstRate">GST Rate (%)</label>
+                    <input type="number" id="gstRate" value="18" min="0" max="100">
+                </div>
+            </div>
+            
+            <div class="data-fill-section no-print">
+                <h4>Quick Fill from Database</h4>
+                <div class="data-fill-controls">
+                    <select id="databaseCategory" style="flex: 1;">
+                        <option value="">Select Category</option>
+                    </select>
+                    <select id="databaseItem" style="flex: 2;">
+                        <option value="">Select Item to Add</option>
+                    </select>
+                    <button class="btn btn-primary" id="addFromDatabaseBtn">Add to Estimation</button>
+                    <button class="btn btn-info" id="fillAllFromCategory">Fill All from Category</button>
+                </div>
+            </div>
+            
+            <div class="dashboard-content">
+                <div id="projectHeader" style="margin-bottom: 20px; padding: 15px; background-color: #f8f9fa; border-radius: 5px;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; font-size: 14px;">
+                        <div><strong>Project ID:</strong> <span id="currentProjectID">-</span></div>
+                        <div><strong>Type:</strong> <span id="currentEstimationType">-</span></div>
+                        <div><strong>Financial Year:</strong> <span id="currentFinancialYear">-</span></div>
+                        <div id="sanctionCostDisplay" style="display: none;"><strong>Sanction Cost:</strong> ₹<span id="currentSanctionCost">0.00</span></div>
+                    </div>
+                </div>
+                
+                <div class="estimation-table-container">
+                    <table id="estimationTable" class="print-table">
+                        <thead>
+                            <tr>
+                                <th width="30">#</th>
+                                <th width="250">Item Description</th>
+                                <th width="80">Unit</th>
+                                <th width="100">Quantity</th>
+                                <th width="150">Basic Rate (₹)</th>
+                                <th width="200">Rate Reference 1</th>
+                                <th width="200">Rate Reference 2</th>
+                                <th width="200">Rate Reference 3</th>
+                                <th width="150">Average Rate with GST (₹)</th>
+                                <th width="120">Total (₹)</th>
+                                <th width="80" class="no-print">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                            <!-- Rows will be added here dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="summary-section">
+                    <div class="charges-section">
+                        <h3>Additional Charges (with Formulas)</h3>
+                        <div class="formula-help">
+                            Use formulas like: <code>total*0.05</code> (5% of total), <code>total-5000</code> (deduct 5000)
+                        </div>
+                        <div id="chargesContainer">
+                            <!-- Charges will be added here -->
+                        </div>
+                        <button class="btn btn-primary" id="addChargeBtn" style="margin-top: 10px;">Add Charge</button>
+                    </div>
+                    
+                    <div class="total-section">
+                        <h3>Summary</h3>
+                        <div id="summaryContainer">
+                            <!-- Summary will be populated here -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="concern-letter-section no-print">
+                    <h3>Concern Letter Generator</h3>
+                    <div class="controls" style="background: transparent; padding: 0; margin-bottom: 15px;">
+                        <div class="info-group">
+                            <label for="letterTo">To (Name/Organization)</label>
+                            <input type="text" id="letterTo" placeholder="Enter recipient name">
+                        </div>
+                        <div class="info-group">
+                            <label for="letterSubject">Subject</label>
+                            <input type="text" id="letterSubject" placeholder="Enter letter subject">
+                        </div>
+                        <div class="info-group">
+                            <label for="letterDate">Date</label>
+                            <input type="date" id="letterDate">
+                        </div>
+                        <button class="btn btn-success" id="previewLetterBtn">Preview Letter</button>
+                        <button class="btn btn-warning" id="printLetterBtn">Print Letter</button>
+                        <button class="btn btn-info" id="saveLetterBtn">Save Letter</button>
+                    </div>
+                    
+                    <div id="letterPreview" class="letter-content" style="display: none;">
+                        <div class="letter-header">
+                            <h2 style="margin: 0;">CONCERN LETTER</h2>
+                            <p style="margin: 5px 0;">Date: <span id="previewDate"></span></p>
+                        </div>
+                        <div class="letter-body">
+                            <p><strong>To,</strong></p>
+                            <p id="previewTo"></p>
+                            <p style="margin-top: 20px;"><strong>Subject:</strong> <span id="previewSubject"></span></p>
+                            <p style="margin-top: 20px;">Dear Sir/Madam,</p>
+                            <p style="text-align: justify; margin-top: 15px;">
+                                This is in reference to the estimation prepared for the project "<span id="previewProjectName"></span>" 
+                                (Project ID: <span id="previewProjectID"></span>). The detailed estimation has been prepared 
+                                as per the requirements and specifications.
+                            </p>
+                            <p style="text-align: justify; margin-top: 15px;">
+                                The total estimated cost for the project is <strong>₹<span id="previewTotalCost"></span></strong>. 
+                                Detailed breakdown of the estimation is attached herewith for your kind perusal.
+                            </p>
+                            <p style="text-align: justify; margin-top: 15px;">
+                                We request you to review the estimation and provide your valuable feedback at the earliest.
+                            </p>
+                            <p style="margin-top: 30px;">
+                                Thanking you,
+                            </p>
+                        </div>
+                        <div class="letter-footer">
+                            <div class="signature">
+                                <p>Yours faithfully,</p>
+                                <p style="margin-top: 30px;"><strong>Authorized Signatory</strong></p>
+                                <p>Estimation Department</p>
+                            </div>
+                            <div class="signature">
+                                <p>Enclosure: Estimation Details</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Database Tab -->
+        <div id="database" class="tab-content">
+            <div class="database-info">
+                <div class="info-group">
+                    <label for="dbTitle">Item Title *</label>
+                    <input type="text" id="dbTitle" placeholder="e.g., Trenching, Concrete Work">
+                </div>
+                
+                <div class="info-group">
+                    <label for="dbCategory">Category *</label>
+                    <input type="text" id="dbCategory" placeholder="e.g., Earth Work, Masonry">
+                </div>
+                
+                <div class="info-group">
+                    <label for="dbDescription">Description</label>
+                    <textarea id="dbDescription" placeholder="Detailed description..." rows="2"></textarea>
+                </div>
+                
+                <div class="info-group">
+                    <label for="dbUnit">Unit</label>
+                    <input type="text" id="dbUnit" placeholder="e.g., cum, sqm, m">
+                </div>
+                
+                <div class="db-rate-input">
+                    <div class="info-group">
+                        <label for="dbBaseRate">Base Rate (₹)</label>
+                        <input type="number" id="dbBaseRate" placeholder="Base rate" step="0.01">
+                    </div>
+                    
+                    <div class="info-group">
+                        <label for="dbRateType">Rate Type</label>
+                        <select id="dbRateType">
+                            <option value="par">At Par</option>
+                            <option value="up">Up (%)</option>
+                            <option value="down">Down (%)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="info-group">
+                        <label for="dbRatePercent">Percentage (%)</label>
+                        <input type="number" id="dbRatePercent" placeholder="%" step="0.01" min="0" max="100" value="0">
+                    </div>
+                </div>
+                
+                <div class="info-group">
+                    <label for="dbFinalRate">Final Rate (₹)</label>
+                    <input type="number" id="dbFinalRate" placeholder="Calculated rate" readonly style="background-color: #f8f9fa;">
+                </div>
+            </div>
+            
+            <div class="controls">
+                <button class="btn btn-success" id="saveDbItemBtn">Save to Database</button>
+                <button class="btn btn-primary" id="clearDbFormBtn">Clear Form</button>
+                <button class="btn btn-info" id="exportDatabaseBtn">Export Database</button>
+                <button class="btn btn-warning" id="importDatabaseBtn">Import Database</button>
+                <input type="file" id="importDbFile" style="display: none;" accept=".json">
+                
+                <div class="search-box">
+                    <input type="text" id="dbSearch" placeholder="Search database items..." style="width: 100%;">
+                </div>
+            </div>
+            
+            <div class="cloud-sync-section">
+                <h4 style="margin-top: 0;">Cloud Database Sync</h4>
+                <p style="margin: 5px 0; font-size: 13px;">Save your database to Google Drive for access from any device</p>
+                <div class="cloud-sync-controls">
+                    <button class="btn btn-success" id="backupToDriveBtn">
+                        <i class="fas fa-cloud-upload-alt"></i> Backup to Drive
+                    </button>
+                    <button class="btn btn-primary" id="restoreFromDriveBtn">
+                        <i class="fas fa-cloud-download-alt"></i> Restore from Drive
+                    </button>
+                    <div class="cloud-status">
+                        <i class="fas fa-info-circle"></i>
+                        <span id="cloudSyncStatus">Not connected to Google Drive</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="dashboard-content">
+                <div id="databaseItems" class="database-items">
+                    <!-- Database items will be loaded here -->
+                </div>
+                
+                <div id="noDbItemsMessage" class="empty-state" style="display: none;">
+                    <h3>No Database Items</h3>
+                    <p>Add items to your database to quickly fill estimations.</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- New Project Tab -->
+        <div id="new-project" class="tab-content">
+            <div class="project-info">
+                <div class="info-group">
+                    <label for="projectName">Project Name *</label>
+                    <input type="text" id="projectName" placeholder="Enter project name" required>
+                </div>
+                
+                <div class="info-group">
+                    <label for="projectID">Project ID *</label>
+                    <input type="text" id="projectID" placeholder="Enter project ID" required>
+                </div>
+                
+                <div class="info-group">
+                    <label for="planHead">Plan Head</label>
+                    <input type="text" id="planHead" placeholder="Enter plan head">
+                </div>
+                
+                <div class="info-group">
+                    <label for="financialYear">Financial Year</label>
+                    <select id="financialYear">
+                        <option value="">Select Year</option>
+                        <option value="2023-24">2023-24</option>
+                        <option value="2024-25" selected>2024-25</option>
+                        <option value="2025-26">2025-26</option>
+                        <option value="2026-27">2026-27</option>
+                    </select>
+                </div>
+                
+                <div class="info-group">
+                    <label for="estimationType">Estimation Type *</label>
+                    <select id="estimationType">
+                        <option value="abstract">Abstract</option>
+                        <option value="detail" selected>Detail</option>
+                    </select>
+                </div>
+                
+                <div class="info-group">
+                    <label for="location">Location</label>
+                    <input type="text" id="location" placeholder="Enter location">
+                </div>
+            </div>
+            
+            <div class="sanction-info" id="sanctionInfoSection">
+                <h3 style="margin-top: 0;">Sanction Information</h3>
+                <div class="toggle-sanction">
+                    <label>
+                        <input type="checkbox" id="enableSanction" checked>
+                        Include Sanction Information
+                    </label>
+                </div>
+                <div id="sanctionFields" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px;">
+                    <div class="info-group">
+                        <label for="sanctionCost">Sanction Cost (₹)</label>
+                        <input type="number" id="sanctionCost" placeholder="Enter sanction cost" min="0" value="0">
+                    </div>
+                    
+                    <div class="info-group">
+                        <label for="sanctionDate">Sanction Date</label>
+                        <input type="date" id="sanctionDate">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="create-from-abstract" id="createFromAbstractSection" style="display: none;">
+                <h4 style="margin-top: 0;">Create Detail from Abstract</h4>
+                <div style="display: flex; gap: 15px; align-items: center;">
+                    <div class="info-group" style="flex: 1;">
+                        <label for="selectAbstractProject">Select Abstract Project</label>
+                        <select id="selectAbstractProject">
+                            <option value="">Select an abstract project</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" id="loadAbstractBtn">Load Abstract Data</button>
+                </div>
+                <p style="margin-top: 10px; font-size: 13px; color: #666;">
+                    <i class="fas fa-info-circle"></i> This will copy all items from the selected abstract project to create a detailed estimate.
+                </p>
+            </div>
+            
+            <div class="controls">
+                <button class="btn btn-success" id="createProjectBtn">Create Project</button>
+                <button class="btn btn-primary" id="createAndOpenBtn">Create & Open</button>
+                <button class="btn" id="clearProjectFormBtn">Clear Form</button>
+            </div>
+        </div>
+        
+        <!-- Cloud Sync Tab -->
+        <div id="cloud-sync" class="tab-content">
+            <div class="dashboard-content">
+                <div class="cloud-sync-section" style="margin-bottom: 30px;">
+                    <h3>Google Drive Sync Configuration</h3>
+                    <p>Sync your estimation data with Google Drive to access from any device.</p>
+                    
+                    <div class="controls" style="background: transparent; padding: 20px 0; border-bottom: 1px solid #ddd;">
+                        <div class="info-group" style="flex: 2;">
+                            <label for="driveFolderName">Drive Folder Name</label>
+                            <input type="text" id="driveFolderName" placeholder="Estimation Dashboard Data" value="Estimation Dashboard Data">
+                        </div>
+                        
+                        <div class="info-group">
+                            <label for="syncInterval">Auto Sync (minutes)</label>
+                            <select id="syncInterval">
+                                <option value="0">Manual Only</option>
+                                <option value="5">Every 5 minutes</option>
+                                <option value="15" selected>Every 15 minutes</option>
+                                <option value="30">Every 30 minutes</option>
+                                <option value="60">Every hour</option>
+                            </select>
+                        </div>
+                        
+                        <button class="btn btn-success" id="connectDriveBtn">
+                            <i class="fas fa-plug"></i> Connect to Google Drive
+                        </button>
+                    </div>
+                    
+                    <div id="driveStatus" style="margin-top: 20px;">
+                        <h4>Sync Status</h4>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-top: 15px;">
+                            <div>
+                                <p><strong>Connection Status:</strong> <span id="connectionStatus" style="color: #e74c3c;">Not Connected</span></p>
+                                <p><strong>Last Sync:</strong> <span id="lastSyncTime">Never</span></p>
+                            </div>
+                            <div>
+                                <p><strong>Projects Synced:</strong> <span id="projectsSynced">0</span></p>
+                                <p><strong>Database Items:</strong> <span id="dbItemsSynced">0</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="controls" style="background: transparent; padding: 0;">
+                    <h3>Sync Operations</h3>
+                    <div style="display: flex; flex-wrap: wrap; gap: 15px; margin-top: 20px;">
+                        <button class="btn btn-success" id="syncAllToDriveBtn">
+                            <i class="fas fa-cloud-upload-alt"></i> Sync All to Drive
+                        </button>
+                        <button class="btn btn-primary" id="syncFromDriveBtn">
+                            <i class="fas fa-cloud-download-alt"></i> Sync from Drive
+                        </button>
+                        <button class="btn btn-info" id="backupAllToFileBtn">
+                            <i class="fas fa-file-export"></i> Backup All to File
+                        </button>
+                        <button class="btn btn-warning" id="restoreFromFileBtn">
+                            <i class="fas fa-file-import"></i> Restore from File
+                        </button>
+                        <input type="file" id="restoreFileInput" style="display: none;" accept=".json">
+                    </div>
+                </div>
+                
+                <div style="margin-top: 30px;">
+                    <h3>Sync Instructions</h3>
+                    <div class="formula-examples">
+                        <p><strong>1. Google Drive Sync:</strong></p>
+                        <ul style="margin: 10px 0 10px 20px;">
+                            <li>Click "Connect to Google Drive" and authorize access</li>
+                            <li>Set auto-sync interval as per your preference</li>
+                            <li>All data will be saved to a folder in your Google Drive</li>
+                            <li>Access your data from any computer by connecting to Drive</li>
+                        </ul>
+                        
+                        <p><strong>2. File Backup:</strong></p>
+                        <ul style="margin: 10px 0 10px 20px;">
+                            <li>Use "Backup All to File" to create a complete backup</li>
+                            <li>Save the JSON file to your PC or external drive</li>
+                            <li>Use "Restore from File" to restore data from backup</li>
+                        </ul>
+                        
+                        <p><strong>Note:</strong> Google Drive sync requires internet connection. File backup works offline.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Delete Confirmation Modal -->
+    <div class="modal" id="deleteModal">
+        <div class="modal-content">
+            <h2>Confirm Delete</h2>
+            <p id="deleteMessage">Are you sure you want to delete this item?</p>
+            <div class="modal-buttons">
+                <button class="btn btn-danger" id="confirmDeleteBtn">Delete</button>
+                <button class="btn" id="cancelDeleteBtn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Google Drive API Library -->
+    <script src="https://apis.google.com/js/api.js"></script>
+    <script>
+        // Global variables
+        let currentGstRate = 18;
+        let rowCount = 0;
+        let charges = [];
+        let currentProject = null;
+        let allProjects = {};
+        let database = {};
+        let deleteCallback = null;
+        let gapiInitialized = false;
+        let googleDriveConnected = false;
+        let syncInterval = null;
+        let syncFolderId = null;
+        
+        // Initialize the dashboard
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeTabs();
+            initializeEventListeners();
+            loadAllData();
+            updateProjectsDisplay();
+            updateDatabaseDisplay();
+            updateAbstractProjectsList();
+            updateDatabaseDropdowns();
+            checkSanctionFields();
+            
+            // Initialize Google Drive API
+            initializeGoogleDrive();
+        });
+        
+        function initializeTabs() {
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(tab => {
+                tab.addEventListener('click', function() {
+                    const tabId = this.getAttribute('data-tab');
+                    
+                    // Update active tab
+                    tabs.forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    
+                    // Show corresponding content
+                    document.querySelectorAll('.tab-content').forEach(content => {
+                        content.classList.remove('active');
+                    });
+                    document.getElementById(tabId).classList.add('active');
+                    
+                    // Refresh displays
+                    if (tabId === 'projects') {
+                        updateProjectsDisplay();
+                    } else if (tabId === 'database') {
+                        updateDatabaseDisplay();
+                    } else if (tabId === 'estimation' && currentProject) {
+                        updateProjectHeader();
+                        updateDatabaseDropdowns();
+                    } else if (tabId === 'new-project') {
+                        updateAbstractProjectsList();
+                    }
+                });
+            });
+        }
+        
+        function initializeEventListeners() {
+            // New Project tab
+            document.getElementById('createProjectBtn').addEventListener('click', createNewProject);
+            document.getElementById('createAndOpenBtn').addEventListener('click', createAndOpenProject);
+            document.getElementById('clearProjectFormBtn').addEventListener('click', clearProjectForm);
+            document.getElementById('estimationType').addEventListener('change', checkSanctionFields);
+            document.getElementById('enableSanction').addEventListener('change', toggleSanctionFields);
+            document.getElementById('loadAbstractBtn').addEventListener('click', loadAbstractData);
+            
+            // Projects tab
+            document.getElementById('applyFilters').addEventListener('click', updateProjectsDisplay);
+            document.getElementById('clearFilters').addEventListener('click', clearFilters);
+            document.getElementById('projectSearch').addEventListener('input', updateProjectsDisplay);
+            
+            // Estimation tab
+            document.getElementById('gstRate').addEventListener('change', function() {
+                currentGstRate = parseFloat(this.value) || 18;
+                updateAllCalculations();
+                updateSummary();
+                if (currentProject) {
+                    currentProject.gstRate = currentGstRate;
+                    saveAllData();
+                }
+            });
+            
+            document.getElementById('addRowBtn').addEventListener('click', addNewRow);
+            document.getElementById('saveEstimationBtn').addEventListener('click', saveEstimation);
+            document.getElementById('backToProjectsBtn').addEventListener('click', function() {
+                document.querySelector('.tab[data-tab="projects"]').click();
+            });
+            
+            document.getElementById('printPdfBtn').addEventListener('click', printEstimation);
+            document.getElementById('exportExcelBtn').addEventListener('click', exportToExcel);
+            document.getElementById('addChargeBtn').addEventListener('click', addNewCharge);
+            
+            // Concern Letter
+            document.getElementById('generateLetterBtn').addEventListener('click', showLetterPreview);
+            document.getElementById('previewLetterBtn').addEventListener('click', showLetterPreview);
+            document.getElementById('printLetterBtn').addEventListener('click', printLetter);
+            document.getElementById('saveLetterBtn').addEventListener('click', saveLetter);
+            
+            // Database fill
+            document.getElementById('addFromDatabaseBtn').addEventListener('click', addItemFromDatabase);
+            document.getElementById('fillAllFromCategory').addEventListener('click', fillAllFromCategory);
+            document.getElementById('databaseCategory').addEventListener('change', updateDatabaseItemsDropdown);
+            
+            // Database tab
+            document.getElementById('saveDbItemBtn').addEventListener('click', saveDatabaseItem);
+            document.getElementById('clearDbFormBtn').addEventListener('click', clearDatabaseForm);
+            document.getElementById('exportDatabaseBtn').addEventListener('click', exportDatabase);
+            document.getElementById('importDatabaseBtn').addEventListener('click', function() {
+                document.getElementById('importDbFile').click();
+            });
+            
+            document.getElementById('importDbFile').addEventListener('change', importDatabase);
+            document.getElementById('dbSearch').addEventListener('input', updateDatabaseDisplay);
+            
+            // Database rate calculation
+            document.getElementById('dbBaseRate').addEventListener('input', calculateDbFinalRate);
+            document.getElementById('dbRateType').addEventListener('change', calculateDbFinalRate);
+            document.getElementById('dbRatePercent').addEventListener('input', calculateDbFinalRate);
+            
+            // Cloud sync
+            document.getElementById('backupToDriveBtn').addEventListener('click', backupDatabaseToDrive);
+            document.getElementById('restoreFromDriveBtn').addEventListener('click', restoreDatabaseFromDrive);
+            document.getElementById('connectDriveBtn').addEventListener('click', connectToGoogleDrive);
+            document.getElementById('syncAllToDriveBtn').addEventListener('click', syncAllToDrive);
+            document.getElementById('syncFromDriveBtn').addEventListener('click', syncFromDrive);
+            document.getElementById('backupAllToFileBtn').addEventListener('click', backupAllToFile);
+            document.getElementById('restoreFromFileBtn').addEventListener('click', function() {
+                document.getElementById('restoreFileInput').click();
+            });
+            document.getElementById('restoreFileInput').addEventListener('change', restoreFromFile);
+            document.getElementById('syncInterval').addEventListener('change', updateSyncInterval);
+            
+            // Delete modal
+            document.getElementById('confirmDeleteBtn').addEventListener('click', executeDelete);
+            document.getElementById('cancelDeleteBtn').addEventListener('click', function() {
+                document.getElementById('deleteModal').style.display = 'none';
+            });
+            
+            // Close modal when clicking outside
+            document.getElementById('deleteModal').addEventListener('click', function(e) {
+                if (e.target === this) {
+                    this.style.display = 'none';
+                }
+            });
+        }
+        
+        function loadAllData() {
+            // Load projects
+            const savedProjects = localStorage.getItem('estimationProjects');
+            if (savedProjects) {
+                try {
+                    allProjects = JSON.parse(savedProjects);
+                } catch (e) {
+                    console.error('Error loading projects:', e);
+                    allProjects = {};
+                }
+            }
+            
+            // Load database
+            const savedDatabase = localStorage.getItem('estimationDatabase');
+            if (savedDatabase) {
+                try {
+                    database = JSON.parse(savedDatabase);
+                } catch (e) {
+                    console.error('Error loading database:', e);
+                    database = {};
+                }
+            }
+            
+            // Load cloud sync settings
+            const syncSettings = localStorage.getItem('estimationSyncSettings');
+            if (syncSettings) {
+                try {
+                    const settings = JSON.parse(syncSettings);
+                    document.getElementById('driveFolderName').value = settings.folderName || 'Estimation Dashboard Data';
+                    document.getElementById('syncInterval').value = settings.syncInterval || 15;
+                    syncFolderId = settings.folderId;
+                    
+                    if (settings.lastSync) {
+                        document.getElementById('lastSyncTime').textContent = new Date(settings.lastSync).toLocaleString();
+                    }
+                } catch (e) {
+                    console.error('Error loading sync settings:', e);
+                }
+            }
+            
+            // Update sync status
+            updateSyncStatus();
+        }
+        
+        function saveAllData() {
+            localStorage.setItem('estimationProjects', JSON.stringify(allProjects));
+            localStorage.setItem('estimationDatabase', JSON.stringify(database));
+            
+            // Save sync settings
+            const syncSettings = {
+                folderName: document.getElementById('driveFolderName').value,
+                syncInterval: document.getElementById('syncInterval').value,
+                folderId: syncFolderId,
+                lastSync: new Date().toISOString()
+            };
+            localStorage.setItem('estimationSyncSettings', JSON.stringify(syncSettings));
+            
+            // Update sync time
+            document.getElementById('lastSyncTime').textContent = new Date().toLocaleString();
+            updateSyncStatus();
+        }
+        
+        // PROJECT MANAGEMENT FUNCTIONS
+        
+        function checkSanctionFields() {
+            const estimationType = document.getElementById('estimationType').value;
+            const sanctionSection = document.getElementById('sanctionInfoSection');
+            const abstractSection = document.getElementById('createFromAbstractSection');
+            
+            if (estimationType === 'detail') {
+                sanctionSection.style.display = 'block';
+                abstractSection.style.display = 'block';
+                updateAbstractProjectsList();
+            } else {
+                sanctionSection.style.display = 'none';
+                abstractSection.style.display = 'none';
+            }
+        }
+        
+        function toggleSanctionFields() {
+            const enableSanction = document.getElementById('enableSanction').checked;
+            document.getElementById('sanctionFields').style.display = enableSanction ? 'grid' : 'none';
+        }
+        
+        function updateAbstractProjectsList() {
+            const select = document.getElementById('selectAbstractProject');
+            select.innerHTML = '<option value="">Select an abstract project</option>';
+            
+            for (const projectId in allProjects) {
+                if (allProjects[projectId].abstract) {
+                    const project = allProjects[projectId].abstract;
+                    const option = document.createElement('option');
+                    option.value = projectId;
+                    option.textContent = `${project.name} (${projectId})`;
+                    select.appendChild(option);
+                }
+            }
+        }
+        
+        function loadAbstractData() {
+            const projectId = document.getElementById('selectAbstractProject').value;
+            if (!projectId || !allProjects[projectId] || !allProjects[projectId].abstract) {
+                showNotification('Please select an abstract project', 'error');
+                return;
+            }
+            
+            const abstractProject = allProjects[projectId].abstract;
+            
+            // Copy project details
+            document.getElementById('projectName').value = abstractProject.name;
+            document.getElementById('projectID').value = abstractProject.id;
+            document.getElementById('planHead').value = abstractProject.planHead || '';
+            document.getElementById('financialYear').value = abstractProject.financialYear || '';
+            document.getElementById('location').value = abstractProject.location || '';
+            
+            // Set type to detail
+            document.getElementById('estimationType').value = 'detail';
+            
+            showNotification(`Abstract project "${abstractProject.name}" loaded. You can now add sanction details.`);
+        }
+        
+        function createNewProject() {
+            const projectData = getProjectFormData();
+            if (!projectData) return;
+            
+            // For detail projects, check if sanction is enabled
+            if (projectData.type === 'detail' && document.getElementById('enableSanction').checked) {
+                const sanctionCost = parseFloat(document.getElementById('sanctionCost').value) || 0;
+                if (sanctionCost <= 0) {
+                    if (!confirm('Sanction cost is zero. Do you want to continue?')) {
+                        return;
+                    }
+                }
+                projectData.sanctionCost = sanctionCost;
+                projectData.sanctionDate = document.getElementById('sanctionDate').value;
+            } else {
+                projectData.sanctionCost = 0;
+                projectData.sanctionDate = '';
+            }
+            
+            const projectKey = `${projectData.id}_${projectData.type}`;
+            
+            // Check if project already exists
+            if (allProjects[projectData.id] && allProjects[projectData.id][projectData.type]) {
+                if (!confirm(`A ${projectData.type} estimate already exists for Project ID: ${projectData.id}. Overwrite?`)) {
+                    return;
+                }
+            }
+            
+            // Initialize project structure
+            if (!allProjects[projectData.id]) {
+                allProjects[projectData.id] = {};
+            }
+            
+            projectData.created = new Date().toISOString();
+            projectData.lastUpdated = new Date().toISOString();
+            projectData.gstRate = currentGstRate;
+            projectData.estimationData = {
+                rows: [],
+                charges: [],
+                summary: {}
+            };
+            
+            allProjects[projectData.id][projectData.type] = projectData;
+            saveAllData();
+            
+            showNotification(`Project "${projectData.name}" created successfully!`);
+            
+            // Clear form
+            clearProjectForm();
+            
+            // Switch to projects tab
+            document.querySelector('.tab[data-tab="projects"]').click();
+        }
+        
+        function createAndOpenProject() {
+            const projectData = getProjectFormData();
+            if (!projectData) return;
+            
+            // For detail projects, check if sanction is enabled
+            if (projectData.type === 'detail' && document.getElementById('enableSanction').checked) {
+                projectData.sanctionCost = parseFloat(document.getElementById('sanctionCost').value) || 0;
+                projectData.sanctionDate = document.getElementById('sanctionDate').value;
+            } else {
+                projectData.sanctionCost = 0;
+                projectData.sanctionDate = '';
+            }
+            
+            const projectKey = `${projectData.id}_${projectData.type}`;
+            
+            // Check if project already exists
+            if (allProjects[projectData.id] && allProjects[projectData.id][projectData.type]) {
+                if (!confirm(`A ${projectData.type} estimate already exists for Project ID: ${projectData.id}. Overwrite?`)) {
+                    return;
+                }
+            }
+            
+            // Initialize project structure
+            if (!allProjects[projectData.id]) {
+                allProjects[projectData.id] = {};
+            }
+            
+            projectData.created = new Date().toISOString();
+            projectData.lastUpdated = new Date().toISOString();
+            projectData.gstRate = currentGstRate;
+            projectData.estimationData = {
+                rows: [],
+                charges: [],
+                summary: {}
+            };
+            
+            allProjects[projectData.id][projectData.type] = projectData;
+            saveAllData();
+            
+            // Load the project
+            loadProject(projectData.id, projectData.type);
+            
+            showNotification(`Project "${projectData.name}" created and loaded!`);
+        }
+        
+        function getProjectFormData() {
+            const projectName = document.getElementById('projectName').value.trim();
+            const projectID = document.getElementById('projectID').value.trim();
+            const estimationType = document.getElementById('estimationType').value;
+            
+            if (!projectName || !projectID) {
+                showNotification('Please enter Project Name and Project ID', 'error');
+                return null;
+            }
+            
+            return {
+                id: projectID,
+                name: projectName,
+                planHead: document.getElementById('planHead').value.trim(),
+                financialYear: document.getElementById('financialYear').value,
+                type: estimationType,
+                location: document.getElementById('location').value.trim(),
+                gstRate: currentGstRate
+            };
+        }
+        
+        function clearProjectForm() {
+            document.getElementById('projectName').value = '';
+            document.getElementById('projectID').value = '';
+            document.getElementById('planHead').value = '';
+            document.getElementById('financialYear').value = '2024-25';
+            document.getElementById('estimationType').value = 'detail';
+            document.getElementById('location').value = '';
+            document.getElementById('sanctionCost').value = '';
+            document.getElementById('sanctionDate').value = '';
+            document.getElementById('enableSanction').checked = true;
+            document.getElementById('selectAbstractProject').value = '';
+            toggleSanctionFields();
+            checkSanctionFields();
+        }
+        
+        function loadProject(projectId, projectType) {
+            if (allProjects[projectId] && allProjects[projectId][projectType]) {
+                currentProject = allProjects[projectId][projectType];
+                
+                // Update UI
+                document.getElementById('currentProjectTitle').textContent = `${currentProject.name} (${currentProject.type})`;
+                updateProjectHeader();
+                
+                // Clear existing table
+                document.getElementById('tableBody').innerHTML = '';
+                rowCount = 0;
+                
+                // Load estimation data
+                if (currentProject.estimationData) {
+                    const estimationData = currentProject.estimationData;
+                    
+                    // Load rows
+                    if (estimationData.rows && estimationData.rows.length > 0) {
+                        estimationData.rows.forEach(rowData => {
+                            addNewRowFromData(rowData);
+                        });
+                    }
+                    
+                    // Load charges
+                    if (estimationData.charges && estimationData.charges.length > 0) {
+                        document.getElementById('chargesContainer').innerHTML = '';
+                        estimationData.charges.forEach(charge => {
+                            addChargeFromData(charge);
+                        });
+                    }
+                    
+                    // Update GST rate
+                    if (currentProject.gstRate) {
+                        document.getElementById('gstRate').value = currentProject.gstRate;
+                        currentGstRate = currentProject.gstRate;
+                    }
+                }
+                
+                // If no data, add a sample row
+                if (rowCount === 0) {
+                    addNewRow();
+                }
+                
+                updateAllCalculations();
+                updateSummary();
+                updateDatabaseDropdowns();
+                
+                // Switch to estimation tab
+                document.querySelector('.tab[data-tab="estimation"]').click();
+                
+                showNotification(`Project "${currentProject.name}" loaded successfully!`);
+            }
+        }
+        
+        function updateProjectHeader() {
+            if (currentProject) {
+                document.getElementById('currentProjectID').textContent = currentProject.id;
+                document.getElementById('currentEstimationType').textContent = currentProject.type;
+                document.getElementById('currentFinancialYear').textContent = currentProject.financialYear || '-';
+                
+                const sanctionDisplay = document.getElementById('sanctionCostDisplay');
+                const sanctionCostElement = document.getElementById('currentSanctionCost');
+                
+                if (currentProject.type === 'detail' && currentProject.sanctionCost > 0) {
+                    sanctionDisplay.style.display = 'block';
+                    sanctionCostElement.textContent = currentProject.sanctionCost.toFixed(2);
+                } else {
+                    sanctionDisplay.style.display = 'none';
+                }
+            }
+        }
+        
+        function updateProjectsDisplay() {
+            const container = document.getElementById('projectsGrid');
+            const noProjectsMsg = document.getElementById('noProjectsMessage');
+            
+            // Get filter values
+            const searchTerm = document.getElementById('projectSearch').value.toLowerCase();
+            const filterYear = document.getElementById('filterYear').value;
+            const filterType = document.getElementById('filterType').value;
+            const filterPlanHead = document.getElementById('filterPlanHead').value.toLowerCase();
+            
+            let projectsCount = 0;
+            let html = '';
+            
+            // Loop through all projects
+            for (const projectId in allProjects) {
+                const projectTypes = allProjects[projectId];
+                
+                for (const projectType in projectTypes) {
+                    const project = projectTypes[projectType];
+                    
+                    // Apply filters
+                    if (searchTerm && !project.name.toLowerCase().includes(searchTerm) && 
+                        !projectId.toLowerCase().includes(searchTerm)) {
+                        continue;
+                    }
+                    
+                    if (filterYear && project.financialYear !== filterYear) {
+                        continue;
+                    }
+                    
+                    if (filterType && project.type !== filterType) {
+                        continue;
+                    }
+                    
+                    if (filterPlanHead && (!project.planHead || !project.planHead.toLowerCase().includes(filterPlanHead))) {
+                        continue;
+                    }
+                    
+                    projectsCount++;
+                    
+                    // Format date
+                    const lastUpdated = new Date(project.lastUpdated).toLocaleDateString();
+                    
+                    // Calculate summary if exists
+                    let itemsCount = 0;
+                    let totalAmount = 0;
+                    
+                    if (project.estimationData) {
+                        itemsCount = project.estimationData.rows.length || 0;
+                        totalAmount = project.estimationData.summary?.grandTotal || 0;
+                    }
+                    
+                    html += `
+                        <div class="project-card" onclick="loadProject('${projectId}', '${projectType}')">
+                            <span class="project-status status-${project.type}">${project.type.toUpperCase()}</span>
+                            <h3>${project.name}</h3>
+                            <p><strong>ID:</strong> ${projectId}</p>
+                            <p><strong>Type:</strong> ${project.type}</p>
+                            <p><strong>Plan Head:</strong> ${project.planHead || 'Not specified'}</p>
+                            <p><strong>Financial Year:</strong> ${project.financialYear || 'Not specified'}</p>
+                            <p><strong>Items:</strong> ${itemsCount}</p>
+                            <p><strong>Total:</strong> ₹${totalAmount.toFixed(2)}</p>
+                            <p><strong>Last Updated:</strong> ${lastUpdated}</p>
+                            <div class="project-actions">
+                                <button class="btn btn-sm btn-primary" onclick="event.stopPropagation(); loadProject('${projectId}', '${projectType}')">Open</button>
+                                <button class="btn btn-sm btn-warning" onclick="event.stopPropagation(); exportProject('${projectId}', '${projectType}')">Export</button>
+                                <button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); confirmDeleteProject('${projectId}', '${projectType}')">Delete</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+            
+            if (projectsCount === 0) {
+                container.style.display = 'none';
+                noProjectsMsg.style.display = 'block';
+            } else {
+                container.style.display = 'grid';
+                noProjectsMsg.style.display = 'none';
+                container.innerHTML = html;
+            }
+        }
+        
+        function clearFilters() {
+            document.getElementById('projectSearch').value = '';
+            document.getElementById('filterYear').value = '';
+            document.getElementById('filterType').value = '';
+            document.getElementById('filterPlanHead').value = '';
+            updateProjectsDisplay();
+        }
+        
+        function confirmDeleteProject(projectId, projectType) {
+            const project = allProjects[projectId][projectType];
+            document.getElementById('deleteMessage').textContent = `Are you sure you want to delete project "${project.name}" (${projectType})? This action cannot be undone.`;
+            
+            deleteCallback = function() {
+                delete allProjects[projectId][projectType];
+                
+                // If no more project types for this ID, remove the ID entry
+                if (Object.keys(allProjects[projectId]).length === 0) {
+                    delete allProjects[projectId];
+                }
+                
+                saveAllData();
+                updateProjectsDisplay();
+                showNotification(`Project "${project.name}" deleted successfully!`);
+            };
+            
+            document.getElementById('deleteModal').style.display = 'flex';
+        }
+        
+        // ESTIMATION FUNCTIONS
+        
+        function addNewRow() {
+            rowCount++;
+            const row = createRowElement(rowCount);
+            document.getElementById('tableBody').appendChild(row);
+            attachRowEventListeners(row);
+            updateRowCalculations(row);
+            updateRowNumbers();
+        }
+        
+        function addNewRowFromData(rowData) {
+            rowCount++;
+            const row = createRowElement(rowCount);
+            
+            // Fill data
+            row.querySelector('.item-desc').value = rowData.itemDesc || '';
+            row.querySelector('.item-unit').value = rowData.unit || '';
+            row.querySelector('.item-qty').value = rowData.qty || 1;
+            row.querySelector('.basic-rate').value = rowData.basicRate || 0;
+            
+            // Reference 1
+            if (rowData.ref1) {
+                row.querySelectorAll('.ref-rate')[0].value = rowData.ref1.rate || '';
+                row.querySelectorAll('.ref-type')[0].value = rowData.ref1.type || 'par';
+                row.querySelectorAll('.ref-percent')[0].value = rowData.ref1.percent || '';
+                row.querySelectorAll('.ref-text')[0].value = rowData.ref1.text || '';
+                
+                // Show/hide percent input
+                const percentInput = row.querySelectorAll('.ref-percent')[0];
+                if (rowData.ref1.type === 'up' || rowData.ref1.type === 'down') {
+                    percentInput.style.display = 'inline-block';
+                }
+            }
+            
+            // Reference 2
+            if (rowData.ref2) {
+                row.querySelectorAll('.ref-rate')[1].value = rowData.ref2.rate || '';
+                row.querySelectorAll('.ref-type')[1].value = rowData.ref2.type || 'par';
+                row.querySelectorAll('.ref-percent')[1].value = rowData.ref2.percent || '';
+                row.querySelectorAll('.ref-text')[1].value = rowData.ref2.text || '';
+                
+                const percentInput = row.querySelectorAll('.ref-percent')[1];
+                if (rowData.ref2.type === 'up' || rowData.ref2.type === 'down') {
+                    percentInput.style.display = 'inline-block';
+                }
+            }
+            
+            // Reference 3
+            if (rowData.ref3) {
+                row.querySelectorAll('.ref-rate')[2].value = rowData.ref3.rate || '';
+                row.querySelectorAll('.ref-type')[2].value = rowData.ref3.type || 'par';
+                row.querySelectorAll('.ref-percent')[2].value = rowData.ref3.percent || '';
+                row.querySelectorAll('.ref-text')[2].value = rowData.ref3.text || '';
+                
+                const percentInput = row.querySelectorAll('.ref-percent')[2];
+                if (rowData.ref3.type === 'up' || rowData.ref3.type === 'down') {
+                    percentInput.style.display = 'inline-block';
+                }
+            }
+            
+            document.getElementById('tableBody').appendChild(row);
+            attachRowEventListeners(row);
+            updateRowCalculations(row);
+        }
+        
+        function createRowElement(rowNumber) {
+            const row = document.createElement('tr');
+            row.id = `row-${rowNumber}`;
+            row.innerHTML = `
+                <td>${rowNumber}</td>
+                <td><input type="text" class="item-desc" placeholder="Enter item description"></td>
+                <td><input type="text" class="item-unit" placeholder="e.g., kg, m, pcs"></td>
+                <td><input type="number" class="item-qty" value="1" min="0" step="0.01"></td>
+                <td>
+                    <input type="number" class="basic-rate" value="0" min="0" step="0.01">
+                    <div class="gst-rate">GST: ${currentGstRate}%</div>
+                </td>
+                <td>
+                    <div class="rate-input">
+                        <input type="number" class="ref-rate" placeholder="Rate" min="0" step="0.01">
+                        <select class="ref-type">
+                            <option value="par">At Par</option>
+                            <option value="up">Up (%)</option>
+                            <option value="down">Down (%)</option>
+                        </select>
+                        <input type="number" class="ref-percent" placeholder="%" min="0" step="0.01" style="display: none; width: 60px;">
+                    </div>
+                    <input type="text" class="ref-text" placeholder="Reference text" style="margin-top: 5px;">
+                    <div class="rate-status-container" style="margin-top: 3px;"></div>
+                </td>
+                <td>
+                    <div class="rate-input">
+                        <input type="number" class="ref-rate" placeholder="Rate" min="0" step="0.01">
+                        <select class="ref-type">
+                            <option value="par">At Par</option>
+                            <option value="up">Up (%)</option>
+                            <option value="down">Down (%)</option>
+                        </select>
+                        <input type="number" class="ref-percent" placeholder="%" min="0" step="0.01" style="display: none; width: 60px;">
+                    </div>
+                    <input type="text" class="ref-text" placeholder="Reference text" style="margin-top: 5px;">
+                    <div class="rate-status-container" style="margin-top: 3px;"></div>
+                </td>
+                <td>
+                    <div class="rate-input">
+                        <input type="number" class="ref-rate" placeholder="Rate" min="0" step="0.01">
+                        <select class="ref-type">
+                            <option value="par">At Par</option>
+                            <option value="up">Up (%)</option>
+                            <option value="down">Down (%)</option>
+                        </select>
+                        <input type="number" class="ref-percent" placeholder="%" min="0" step="0.01" style="display: none; width: 60px;">
+                    </div>
+                    <input type="text" class="ref-text" placeholder="Reference text" style="margin-top: 5px;">
+                    <div class="rate-status-container" style="margin-top: 3px;"></div>
+                </td>
+                <td class="avg-rate">0.00</td>
+                <td class="item-total">0.00</td>
+                <td class="no-print">
+                    <div class="action-buttons">
+                        <button class="remove-btn remove-row-btn" title="Delete row">×</button>
+                    </div>
+                </td>
+            `;
+            return row;
+        }
+        
+        function attachRowEventListeners(row) {
+            // Add event listeners to inputs
+            const inputs = row.querySelectorAll('input, select');
+            inputs.forEach(input => {
+                input.addEventListener('change', () => updateRowCalculations(row));
+                input.addEventListener('input', () => updateRowCalculations(row));
+            });
+            
+            // Add event listener to remove button
+            row.querySelector('.remove-row-btn').addEventListener('click', function(e) {
+                e.stopPropagation();
+                confirmDeleteRow(row);
+            });
+            
+            // Add event listeners for reference type changes
+            const refTypeSelects = row.querySelectorAll('.ref-type');
+            refTypeSelects.forEach((select, index) => {
+                select.addEventListener('change', function() {
+                    const percentInput = this.parentElement.querySelector('.ref-percent');
+                    if (this.value === 'up' || this.value === 'down') {
+                        percentInput.style.display = 'inline-block';
+                    } else {
+                        percentInput.style.display = 'none';
+                    }
+                    updateRowCalculations(row);
+                });
+            });
+        }
+        
+        function confirmDeleteRow(row) {
+            document.getElementById('deleteMessage').textContent = 'Are you sure you want to delete this item?';
+            
+            deleteCallback = function() {
+                row.remove();
+                updateRowNumbers();
+                updateSummary();
+                showNotification('Item deleted successfully!');
+            };
+            
+            document.getElementById('deleteModal').style.display = 'flex';
+        }
+        
+        function updateRowCalculations(row) {
+            const basicRate = parseFloat(row.querySelector('.basic-rate').value) || 0;
+            const qty = parseFloat(row.querySelector('.item-qty').value) || 0;
+            
+            // Calculate rates for each reference
+            const refRates = [];
+            const refContainers = row.querySelectorAll('.rate-input');
+            
+            refContainers.forEach((container, index) => {
+                const refRateInput = container.querySelector('.ref-rate');
+                const refTypeSelect = container.querySelector('.ref-type');
+                const refPercentInput = container.querySelector('.ref-percent');
+                const statusContainer = row.querySelectorAll('.rate-status-container')[index];
+                
+                const refRate = parseFloat(refRateInput.value) || 0;
+                const refType = refTypeSelect.value;
+                const refPercent = parseFloat(refPercentInput.value) || 0;
+                
+                let calculatedRate = 0;
+                let status = '';
+                
+                if (refRate > 0) {
+                    if (refType === 'par') {
+                        calculatedRate = refRate;
+                        status = '<span class="rate-status rate-par">At Par</span>';
+                    } else if (refType === 'up') {
+                        calculatedRate = refRate + (refRate * refPercent / 100);
+                        status = `<span class="rate-status rate-up">Up ${refPercent}%</span>`;
+                    } else if (refType === 'down') {
+                        calculatedRate = refRate - (refRate * refPercent / 100);
+                        status = `<span class="rate-status rate-down">Down ${refPercent}%</span>`;
+                    }
+                }
+                
+                statusContainer.innerHTML = status;
+                
+                if (calculatedRate > 0) {
+                    refRates.push(calculatedRate);
+                }
+            });
+            
+            // Calculate average rate with GST
+            let avgRate = 0;
+            if (refRates.length > 0) {
+                const sum = refRates.reduce((a, b) => a + b, 0);
+                avgRate = sum / refRates.length;
+            } else {
+                avgRate = basicRate;
+            }
+            
+            // Add GST
+            const avgRateWithGst = avgRate + (avgRate * currentGstRate / 100);
+            
+            // Update the average rate cell
+            row.querySelector('.avg-rate').textContent = avgRateWithGst.toFixed(2);
+            
+            // Calculate total
+            const total = qty * avgRateWithGst;
+            row.querySelector('.item-total').textContent = total.toFixed(2);
+            
+            // Update summary
+            updateSummary();
+        }
+        
+        function updateAllCalculations() {
+            const rows = document.querySelectorAll('#tableBody tr');
+            rows.forEach(row => {
+                updateRowCalculations(row);
+            });
+        }
+        
+        function updateRowNumbers() {
+            const rows = document.querySelectorAll('#tableBody tr');
+            rows.forEach((row, index) => {
+                row.querySelector('td:first-child').textContent = index + 1;
+                row.id = `row-${index + 1}`;
+            });
+            rowCount = rows.length;
+        }
+        
+        function saveEstimation() {
+            if (!currentProject) {
+                showNotification('No project loaded. Please create or load a project first.', 'error');
+                return;
+            }
+            
+            // Collect estimation data
+            const estimationData = {
+                rows: [],
+                charges: charges,
+                summary: {},
+                lastUpdated: new Date().toISOString(),
+                gstRate: currentGstRate
+            };
+            
+            // Save all rows data
+            const rows = document.querySelectorAll('#tableBody tr');
+            rows.forEach(row => {
+                const rowData = {
+                    itemDesc: row.querySelector('.item-desc').value,
+                    unit: row.querySelector('.item-unit').value,
+                    qty: row.querySelector('.item-qty').value,
+                    basicRate: row.querySelector('.basic-rate').value,
+                    ref1: {
+                        rate: row.querySelectorAll('.ref-rate')[0].value,
+                        type: row.querySelectorAll('.ref-type')[0].value,
+                        percent: row.querySelectorAll('.ref-percent')[0].value,
+                        text: row.querySelectorAll('.ref-text')[0].value
+                    },
+                    ref2: {
+                        rate: row.querySelectorAll('.ref-rate')[1].value,
+                        type: row.querySelectorAll('.ref-type')[1].value,
+                        percent: row.querySelectorAll('.ref-percent')[1].value,
+                        text: row.querySelectorAll('.ref-text')[1].value
+                    },
+                    ref3: {
+                        rate: row.querySelectorAll('.ref-rate')[2].value,
+                        type: row.querySelectorAll('.ref-type')[2].value,
+                        percent: row.querySelectorAll('.ref-percent')[2].value,
+                        text: row.querySelectorAll('.ref-text')[2].value
+                    },
+                    avgRate: row.querySelector('.avg-rate').textContent,
+                    total: row.querySelector('.item-total').textContent
+                };
+                
+                estimationData.rows.push(rowData);
+            });
+            
+            // Calculate summary
+            const subtotal = Array.from(document.querySelectorAll('.item-total')).reduce((sum, cell) => sum + (parseFloat(cell.textContent) || 0), 0);
+            const chargesTotal = charges.reduce((sum, charge) => sum + charge.value, 0);
+            const grandTotal = subtotal + chargesTotal;
+            
+            estimationData.summary = {
+                subtotal,
+                chargesTotal,
+                grandTotal,
+                chargesCount: charges.length,
+                itemsCount: rows.length
+            };
+            
+            // Update current project
+            currentProject.estimationData = estimationData;
+            currentProject.gstRate = currentGstRate;
+            currentProject.lastUpdated = new Date().toISOString();
+            
+            // Save to all projects
+            if (!allProjects[currentProject.id]) {
+                allProjects[currentProject.id] = {};
+            }
+            
+            allProjects[currentProject.id][currentProject.type] = currentProject;
+            saveAllData();
+            
+            showNotification(`Estimation saved successfully!`);
+        }
+        
+        // CHARGES FUNCTIONS
+        
+        function addNewCharge() {
+            const container = document.getElementById('chargesContainer');
+            const chargeItem = document.createElement('div');
+            chargeItem.className = 'charges-item';
+            chargeItem.innerHTML = `
+                <input type="text" class="charge-name" placeholder="Charge name" value="Additional Charge">
+                <input type="text" class="charge-formula" placeholder="Formula (e.g., total*0.05)" value="0">
+                <button class="remove-btn remove-charge-btn" title="Remove charge">×</button>
+                <div class="charge-formula">Formula: Fixed amount (0)</div>
+            `;
+            
+            container.appendChild(chargeItem);
+            
+            // Add event listeners
+            attachChargeEventListeners(chargeItem);
+            updateSummary();
+        }
+        
+        function addChargeFromData(chargeData) {
+            const container = document.getElementById('chargesContainer');
+            const chargeItem = document.createElement('div');
+            chargeItem.className = 'charges-item';
+            chargeItem.innerHTML = `
+                <input type="text" class="charge-name" placeholder="Charge name" value="${chargeData.name || ''}">
+                <input type="text" class="charge-formula" placeholder="Formula" value="${chargeData.formula || ''}">
+                <button class="remove-btn remove-charge-btn" title="Remove charge">×</button>
+                <div class="charge-formula">Formula: ${chargeData.formula || 'Fixed amount (0)'}</div>
+            `;
+            
+            container.appendChild(chargeItem);
+            attachChargeEventListeners(chargeItem);
+        }
+        
+        function attachChargeEventListeners(chargeItem) {
+            // Remove button
+            chargeItem.querySelector('.remove-charge-btn').addEventListener('click', function(e) {
+                e.stopPropagation();
+                confirmDeleteCharge(chargeItem);
+            });
+            
+            // Input events
+            const nameInput = chargeItem.querySelector('.charge-name');
+            const formulaInput = chargeItem.querySelector('.charge-formula');
+            
+            nameInput.addEventListener('change', updateSummary);
+            nameInput.addEventListener('input', updateSummary);
+            
+            formulaInput.addEventListener('change', function() {
+                updateChargeFormulaDisplay(this);
+                updateSummary();
+            });
+            formulaInput.addEventListener('input', function() {
+                updateChargeFormulaDisplay(this);
+                updateSummary();
+            });
+            
+            updateChargeFormulaDisplay(formulaInput);
+        }
+        
+        function confirmDeleteCharge(chargeItem) {
+            document.getElementById('deleteMessage').textContent = 'Are you sure you want to delete this charge?';
+            
+            deleteCallback = function() {
+                chargeItem.remove();
+                updateSummary();
+                showNotification('Charge deleted successfully!');
+            };
+            
+            document.getElementById('deleteModal').style.display = 'flex';
+        }
+        
+        function updateChargeFormulaDisplay(input) {
+            const formula = input.value.trim();
+            const formulaDisplay = input.parentElement.querySelector('.charge-formula');
+            
+            if (formula === '') {
+                formulaDisplay.textContent = 'Formula: Fixed amount (0)';
+            } else {
+                try {
+                    let explanation = formula.replace(/total/gi, 'Total');
+                    explanation = explanation.replace(/\*/g, ' × ');
+                    explanation = explanation.replace(/\//g, ' ÷ ');
+                    explanation = explanation.replace(/\+/g, ' + ');
+                    explanation = explanation.replace(/-/g, ' - ');
+                    formulaDisplay.textContent = `Formula: ${explanation}`;
+                } catch (e) {
+                    formulaDisplay.textContent = `Formula: ${formula}`;
+                }
+            }
+        }
+        
+        function updateSummary() {
+            // Calculate subtotal from items
+            let subtotal = 0;
+            const itemTotals = document.querySelectorAll('.item-total');
+            itemTotals.forEach(cell => {
+                subtotal += parseFloat(cell.textContent) || 0;
+            });
+            
+            // Calculate charges using formulas
+            charges = [];
+            const chargeItems = document.querySelectorAll('.charges-item');
+            let chargesTotal = 0;
+            
+            chargeItems.forEach(item => {
+                const chargeName = item.querySelector('.charge-name').value || 'Charge';
+                const formulaInput = item.querySelector('.charge-formula').value.trim();
+                
+                let chargeValue = 0;
+                
+                if (formulaInput) {
+                    try {
+                        const formula = formulaInput.replace(/total/gi, subtotal.toString());
+                        chargeValue = evaluateFormula(formula);
+                    } catch (e) {
+                        console.error('Error evaluating formula:', e);
+                        chargeValue = 0;
+                    }
+                }
+                
+                chargesTotal += chargeValue;
+                
+                charges.push({
+                    name: chargeName,
+                    formula: formulaInput,
+                    value: chargeValue
+                });
+            });
+            
+            // Calculate grand total
+            const grandTotal = subtotal + chargesTotal;
+            
+            // Update summary display
+            const summaryContainer = document.getElementById('summaryContainer');
+            summaryContainer.innerHTML = `
+                <div class="total-row">
+                    <span>Items Subtotal:</span>
+                    <span>₹${subtotal.toFixed(2)}</span>
+                </div>
+                ${charges.map(charge => `
+                    <div class="total-row">
+                        <span>${charge.name}:</span>
+                        <span>₹${charge.value.toFixed(2)}</span>
+                        ${charge.formula ? `<div style="font-size: 11px; color: #666;">${charge.formula}</div>` : ''}
+                    </div>
+                `).join('')}
+                <div class="total-row final">
+                    <span>GRAND TOTAL:</span>
+                    <span>₹${grandTotal.toFixed(2)}</span>
+                </div>
+                ${currentProject && currentProject.type === 'detail' && currentProject.sanctionCost > 0 ? `
+                    <div class="total-row" style="margin-top: 15px; padding-top: 15px; border-top: 2px dashed #ddd;">
+                        <span>Sanction Cost:</span>
+                        <span>₹${currentProject.sanctionCost.toFixed(2)}</span>
+                    </div>
+                    <div class="total-row">
+                        <span>Difference:</span>
+                        <span style="color: ${grandTotal > currentProject.sanctionCost ? '#e74c3c' : '#27ae60'}; font-weight: bold;">
+                            ₹${(grandTotal - currentProject.sanctionCost).toFixed(2)} 
+                            (${((grandTotal - currentProject.sanctionCost) / currentProject.sanctionCost * 100).toFixed(2)}%)
+                        </span>
+                    </div>
+                ` : ''}
+            `;
+        }
+        
+        function evaluateFormula(formula) {
+            formula = formula.replace(/\s+/g, '');
+            
+            if (!/^[0-9+\-*/().]+$/.test(formula)) {
+                throw new Error('Invalid characters in formula');
+            }
+            
+            try {
+                return Function('"use strict"; return (' + formula + ')')();
+            } catch (e) {
+                try {
+                    const sanitized = formula.replace(/[^0-9+\-*/().]/g, '');
+                    return eval(sanitized);
+                } catch (e2) {
+                    return 0;
+                }
+            }
+        }
+        
+        // CONCERN LETTER FUNCTIONS
+        
+        function showLetterPreview() {
+            if (!currentProject) {
+                showNotification('Please load a project first', 'error');
+                return;
+            }
+            
+            const letterTo = document.getElementById('letterTo').value.trim();
+            const letterSubject = document.getElementById('letterSubject').value.trim();
+            const letterDate = document.getElementById('letterDate').value;
+            
+            if (!letterTo) {
+                showNotification('Please enter recipient name', 'error');
+                return;
+            }
+            
+            // Calculate total
+            const subtotal = Array.from(document.querySelectorAll('.item-total')).reduce((sum, cell) => sum + (parseFloat(cell.textContent) || 0), 0);
+            const chargesTotal = charges.reduce((sum, charge) => sum + charge.value, 0);
+            const grandTotal = subtotal + chargesTotal;
+            
+            // Update preview
+            document.getElementById('previewTo').textContent = letterTo;
+            document.getElementById('previewSubject').textContent = letterSubject || `Estimation for ${currentProject.name}`;
+            document.getElementById('previewDate').textContent = letterDate || new Date().toLocaleDateString();
+            document.getElementById('previewProjectName').textContent = currentProject.name;
+            document.getElementById('previewProjectID').textContent = currentProject.id;
+            document.getElementById('previewTotalCost').textContent = grandTotal.toFixed(2);
+            
+            // Show preview
+            document.getElementById('letterPreview').style.display = 'block';
+            
+            // Scroll to preview
+            document.getElementById('letterPreview').scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        function printLetter() {
+            if (!currentProject) {
+                showNotification('Please load a project first', 'error');
+                return;
+            }
+            
+            const letterPreview = document.getElementById('letterPreview');
+            if (letterPreview.style.display === 'none') {
+                showLetterPreview();
+            }
+            
+            // Create print window
+            const printWindow = window.open('', '_blank');
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Concern Letter - ${currentProject.name}</title>
+                    <style>
+                        body { font-family: 'Times New Roman', serif; margin: 40px; line-height: 1.6; }
+                        .letter-header { text-align: center; margin-bottom: 40px; border-bottom: 2px solid #333; padding-bottom: 20px; }
+                        .letter-body { margin-bottom: 40px; }
+                        .letter-footer { display: flex; justify-content: space-between; margin-top: 60px; }
+                        .signature { width: 200px; border-top: 1px solid #333; padding-top: 10px; text-align: center; }
+                        @media print { body { margin: 20px; } }
+                    </style>
+                </head>
+                <body>
+                    ${letterPreview.innerHTML}
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.focus();
+            
+            setTimeout(() => {
+                printWindow.print();
+            }, 500);
+        }
+        
+        function saveLetter() {
+            if (!currentProject) {
+                showNotification('Please load a project first', 'error');
+                return;
+            }
+            
+            const letterPreview = document.getElementById('letterPreview');
+            if (letterPreview.style.display === 'none') {
+                showLetterPreview();
+            }
+            
+            // Create PDF content
+            const letterContent = `
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Concern Letter - ${currentProject.name}</title>
+                    <style>
+                        body { font-family: 'Times New Roman', serif; margin: 40px; line-height: 1.6; }
+                        .letter-header { text-align: center; margin-bottom: 40px; border-bottom: 2px solid #333; padding-bottom: 20px; }
+                        .letter-body { margin-bottom: 40px; }
+                        .letter-footer { display: flex; justify-content: space-between; margin-top: 60px; }
+                        .signature { width: 200px; border-top: 1px solid #333; padding-top: 10px; text-align: center; }
+                    </style>
+                </head>
+                <body>
+                    ${letterPreview.innerHTML}
+                </body>
+                </html>
+            `;
+            
+            // Create blob and download
+            const blob = new Blob([letterContent], { type: 'text/html' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Concern_Letter_${currentProject.id}_${new Date().toISOString().split('T')[0]}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification('Concern letter saved successfully!');
+        }
+        
+        // DATABASE FUNCTIONS
+        
+        function calculateDbFinalRate() {
+            const baseRate = parseFloat(document.getElementById('dbBaseRate').value) || 0;
+            const rateType = document.getElementById('dbRateType').value;
+            const ratePercent = parseFloat(document.getElementById('dbRatePercent').value) || 0;
+            
+            let finalRate = baseRate;
+            
+            if (baseRate > 0) {
+                if (rateType === 'up') {
+                    finalRate = baseRate + (baseRate * ratePercent / 100);
+                } else if (rateType === 'down') {
+                    finalRate = baseRate - (baseRate * ratePercent / 100);
+                }
+                // For 'par', finalRate = baseRate
+            }
+            
+            document.getElementById('dbFinalRate').value = finalRate.toFixed(2);
+        }
+        
+        function saveDatabaseItem() {
+            const title = document.getElementById('dbTitle').value.trim();
+            const category = document.getElementById('dbCategory').value.trim();
+            
+            if (!title || !category) {
+                showNotification('Please enter Title and Category', 'error');
+                return;
+            }
+            
+            calculateDbFinalRate();
+            const finalRate = parseFloat(document.getElementById('dbFinalRate').value) || 0;
+            
+            const dbItem = {
+                id: Date.now().toString(),
+                title: title,
+                category: category,
+                description: document.getElementById('dbDescription').value.trim(),
+                unit: document.getElementById('dbUnit').value.trim(),
+                baseRate: parseFloat(document.getElementById('dbBaseRate').value) || 0,
+                rateType: document.getElementById('dbRateType').value,
+                ratePercent: parseFloat(document.getElementById('dbRatePercent').value) || 0,
+                finalRate: finalRate,
+                created: new Date().toISOString(),
+                lastUsed: null
+            };
+            
+            // Initialize category if not exists
+            if (!database[category]) {
+                database[category] = [];
+            }
+            
+            // Check if item with same title exists in category
+            const existingIndex = database[category].findIndex(item => item.title.toLowerCase() === title.toLowerCase());
+            if (existingIndex >= 0) {
+                if (!confirm(`Item "${title}" already exists in category "${category}". Overwrite?`)) {
+                    return;
+                }
+                database[category][existingIndex] = dbItem;
+            } else {
+                database[category].push(dbItem);
+            }
+            
+            saveAllData();
+            updateDatabaseDisplay();
+            updateDatabaseDropdowns();
+            clearDatabaseForm();
+            
+            showNotification(`Database item "${title}" saved successfully!`);
+        }
+        
+        function clearDatabaseForm() {
+            document.getElementById('dbTitle').value = '';
+            document.getElementById('dbCategory').value = '';
+            document.getElementById('dbDescription').value = '';
+            document.getElementById('dbUnit').value = '';
+            document.getElementById('dbBaseRate').value = '';
+            document.getElementById('dbRateType').value = 'par';
+            document.getElementById('dbRatePercent').value = '0';
+            document.getElementById('dbFinalRate').value = '';
+        }
+        
+        function updateDatabaseDisplay() {
+            const container = document.getElementById('databaseItems');
+            const noItemsMsg = document.getElementById('noDbItemsMessage');
+            const searchTerm = document.getElementById('dbSearch').value.toLowerCase();
+            
+            let itemsCount = 0;
+            let html = '';
+            
+            // Loop through categories
+            for (const category in database) {
+                const categoryItems = database[category];
+                
+                // Filter items by search term
+                const filteredItems = categoryItems.filter(item => 
+                    item.title.toLowerCase().includes(searchTerm) ||
+                    item.description.toLowerCase().includes(searchTerm) ||
+                    item.category.toLowerCase().includes(searchTerm)
+                );
+                
+                if (filteredItems.length === 0 && searchTerm) {
+                    continue;
+                }
+                
+                // Add category header
+                html += `<div style="grid-column: 1/-1; margin-top: 20px; font-weight: bold; color: #2c3e50;">${category} (${filteredItems.length})</div>`;
+                
+                // Add items
+                filteredItems.forEach(item => {
+                    itemsCount++;
+                    
+                    let rateInfo = `Base Rate: ₹${item.baseRate.toFixed(2)}`;
+                    if (item.rateType === 'up') {
+                        rateInfo += ` ↑ ${item.ratePercent}% = ₹${item.finalRate.toFixed(2)}`;
+                    } else if (item.rateType === 'down') {
+                        rateInfo += ` ↓ ${item.ratePercent}% = ₹${item.finalRate.toFixed(2)}`;
+                    } else {
+                        rateInfo += ` = ₹${item.finalRate.toFixed(2)}`;
+                    }
+                    
+                    html += `
+                        <div class="database-item">
+                            <h4>${item.title}</h4>
+                            <p><strong>Category:</strong> ${item.category}</p>
+                            <p><strong>Unit:</strong> ${item.unit || 'N/A'}</p>
+                            <div class="database-rate-info">
+                                ${rateInfo}
+                            </div>
+                            <p>${item.description || 'No description'}</p>
+                            <div style="margin-top: 10px; display: flex; gap: 5px;">
+                                <button class="btn btn-sm btn-primary" onclick="addItemToEstimation('${category}', '${item.id}')">Add to Estimation</button>
+                                <button class="btn btn-sm btn-warning" onclick="editDatabaseItem('${category}', '${item.id}')">Edit</button>
+                                <button class="btn btn-sm btn-danger" onclick="confirmDeleteDbItem('${category}', '${item.id}')">Delete</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            
+            if (itemsCount === 0) {
+                container.style.display = 'none';
+                noItemsMsg.style.display = 'block';
+            } else {
+                container.style.display = 'grid';
+                noItemsMsg.style.display = 'none';
+                container.innerHTML = html;
+            }
+        }
+        
+        function editDatabaseItem(category, itemId) {
+            const item = database[category].find(item => item.id === itemId);
+            if (item) {
+                document.getElementById('dbTitle').value = item.title;
+                document.getElementById('dbCategory').value = item.category;
+                document.getElementById('dbDescription').value = item.description || '';
+                document.getElementById('dbUnit').value = item.unit || '';
+                document.getElementById('dbBaseRate').value = item.baseRate || '';
+                document.getElementById('dbRateType').value = item.rateType || 'par';
+                document.getElementById('dbRatePercent').value = item.ratePercent || 0;
+                document.getElementById('dbFinalRate').value = item.finalRate || '';
+                
+                // Scroll to database tab
+                document.querySelector('.tab[data-tab="database"]').click();
+                
+                showNotification(`Editing item: ${item.title}`);
+            }
+        }
+        
+        function confirmDeleteDbItem(category, itemId) {
+            const item = database[category].find(item => item.id === itemId);
+            if (item) {
+                document.getElementById('deleteMessage').textContent = `Are you sure you want to delete database item "${item.title}"?`;
+                
+                deleteCallback = function() {
+                    database[category] = database[category].filter(item => item.id !== itemId);
+                    
+                    // Remove category if empty
+                    if (database[category].length === 0) {
+                        delete database[category];
+                    }
+                    
+                    saveAllData();
+                    updateDatabaseDisplay();
+                    updateDatabaseDropdowns();
+                    showNotification(`Database item "${item.title}" deleted successfully!`);
+                };
+                
+                document.getElementById('deleteModal').style.display = 'flex';
+            }
+        }
+        
+        function exportDatabase() {
+            const blob = new Blob([JSON.stringify(database, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Estimation_Database_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification('Database exported successfully!');
+        }
+        
+        function importDatabase(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+                    
+                    // Merge with existing database
+                    for (const category in importedData) {
+                        if (!database[category]) {
+                            database[category] = [];
+                        }
+                        
+                        importedData[category].forEach(importedItem => {
+                            const existingIndex = database[category].findIndex(item => 
+                                item.title.toLowerCase() === importedItem.title.toLowerCase()
+                            );
+                            
+                            if (existingIndex >= 0) {
+                                // Update existing item
+                                database[category][existingIndex] = {
+                                    ...database[category][existingIndex],
+                                    ...importedItem,
+                                    id: database[category][existingIndex].id // Keep original ID
+                                };
+                            } else {
+                                // Add new item with new ID
+                                importedItem.id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
+                                database[category].push(importedItem);
+                            }
+                        });
+                    }
+                    
+                    saveAllData();
+                    updateDatabaseDisplay();
+                    updateDatabaseDropdowns();
+                    
+                    showNotification('Database imported successfully!');
+                    
+                    // Clear file input
+                    document.getElementById('importDbFile').value = '';
+                } catch (e) {
+                    console.error('Error importing database:', e);
+                    showNotification('Error importing database file. Please make sure it is a valid file.', 'error');
+                }
+            };
+            
+            reader.readAsText(file);
+        }
+        
+        // DATABASE TO ESTIMATION FUNCTIONS
+        
+        function updateDatabaseDropdowns() {
+            const categorySelect = document.getElementById('databaseCategory');
+            const itemSelect = document.getElementById('databaseItem');
+            
+            // Clear existing options
+            categorySelect.innerHTML = '<option value="">Select Category</option>';
+            itemSelect.innerHTML = '<option value="">Select Item to Add</option>';
+            
+            // Add categories
+            for (const category in database) {
+                const option = document.createElement('option');
+                option.value = category;
+                option.textContent = category;
+                categorySelect.appendChild(option);
+            }
+        }
+        
+        function updateDatabaseItemsDropdown() {
+            const category = document.getElementById('databaseCategory').value;
+            const itemSelect = document.getElementById('databaseItem');
+            
+            // Clear existing options
+            itemSelect.innerHTML = '<option value="">Select Item to Add</option>';
+            
+            if (category && database[category]) {
+                database[category].forEach(item => {
+                    const option = document.createElement('option');
+                    option.value = item.id;
+                    option.textContent = `${item.title} (${item.unit || 'N/A'} - ₹${item.finalRate.toFixed(2)})`;
+                    option.dataset.rate = item.finalRate;
+                    itemSelect.appendChild(option);
+                });
+            }
+        }
+        
+        function addItemFromDatabase() {
+            const category = document.getElementById('databaseCategory').value;
+            const itemId = document.getElementById('databaseItem').value;
+            
+            if (!category || !itemId) {
+                showNotification('Please select a category and item', 'error');
+                return;
+            }
+            
+            const item = database[category].find(item => item.id === itemId);
+            if (item) {
+                // Add as new row
+                rowCount++;
+                const row = createRowElement(rowCount);
+                
+                // Fill with database item data
+                row.querySelector('.item-desc').value = item.title;
+                row.querySelector('.item-unit').value = item.unit || '';
+                row.querySelector('.basic-rate').value = item.finalRate || 0;
+                
+                document.getElementById('tableBody').appendChild(row);
+                attachRowEventListeners(row);
+                updateRowCalculations(row);
+                updateRowNumbers();
+                
+                // Update item's last used timestamp
+                item.lastUsed = new Date().toISOString();
+                saveAllData();
+                
+                showNotification(`Added "${item.title}" to estimation`);
+                
+                // Clear selection
+                document.getElementById('databaseItem').value = '';
+            }
+        }
+        
+        function fillAllFromCategory() {
+            const category = document.getElementById('databaseCategory').value;
+            
+            if (!category || !database[category]) {
+                showNotification('Please select a category', 'error');
+                return;
+            }
+            
+            if (database[category].length === 0) {
+                showNotification('No items in selected category', 'error');
+                return;
+            }
+            
+            if (!confirm(`Add all ${database[category].length} items from "${category}" category?`)) {
+                return;
+            }
+            
+            // Add all items from category
+            database[category].forEach(item => {
+                rowCount++;
+                const row = createRowElement(rowCount);
+                
+                row.querySelector('.item-desc').value = item.title;
+                row.querySelector('.item-unit').value = item.unit || '';
+                row.querySelector('.basic-rate').value = item.finalRate || 0;
+                
+                document.getElementById('tableBody').appendChild(row);
+                attachRowEventListeners(row);
+                
+                // Update item's last used timestamp
+                item.lastUsed = new Date().toISOString();
+            });
+            
+            updateAllCalculations();
+            updateRowNumbers();
+            saveAllData();
+            
+            showNotification(`Added all items from "${category}" category`);
+        }
+        
+        function addItemToEstimation(category, itemId) {
+            if (!currentProject) {
+                showNotification('Please open a project first', 'error');
+                document.querySelector('.tab[data-tab="estimation"]').click();
+                return;
+            }
+            
+            const item = database[category].find(item => item.id === itemId);
+            if (item) {
+                rowCount++;
+                const row = createRowElement(rowCount);
+                
+                row.querySelector('.item-desc').value = item.title;
+                row.querySelector('.item-unit').value = item.unit || '';
+                row.querySelector('.basic-rate').value = item.finalRate || 0;
+                
+                document.getElementById('tableBody').appendChild(row);
+                attachRowEventListeners(row);
+                updateRowCalculations(row);
+                updateRowNumbers();
+                
+                // Update item's last used timestamp
+                item.lastUsed = new Date().toISOString();
+                saveAllData();
+                
+                // Switch to estimation tab
+                document.querySelector('.tab[data-tab="estimation"]').click();
+                
+                showNotification(`Added "${item.title}" to estimation`);
+            }
+        }
+        
+        // GOOGLE DRIVE SYNC FUNCTIONS
+        
+        function initializeGoogleDrive() {
+            gapi.load('client:auth2', initClient);
+        }
+        
+        function initClient() {
+            gapi.client.init({
+                apiKey: 'AIzaSyB9Cv2ZBWy_XdbOstI7sSm-2Sjs6msGop8', // Public API key for Drive access
+                clientId: 'YOUR_CLIENT_ID.apps.googleusercontent.com', // You need to create this in Google Cloud Console
+                discoveryDocs: ['https://www.googleapis.com/discovery/v1/apis/drive/v3/rest'],
+                scope: 'https://www.googleapis.com/auth/drive.file'
+            }).then(function() {
+                gapiInitialized = true;
+                updateSyncStatus();
+            }).catch(function(error) {
+                console.error('Error initializing Google Drive API:', error);
+                document.getElementById('cloudSyncStatus').textContent = 'Drive API initialization failed';
+                document.getElementById('cloudSyncStatus').style.color = '#e74c3c';
+            });
+        }
+        
+        function connectToGoogleDrive() {
+            if (!gapiInitialized) {
+                showNotification('Google Drive API not initialized yet. Please wait.', 'error');
+                return;
+            }
+            
+            const authInstance = gapi.auth2.getAuthInstance();
+            if (authInstance.isSignedIn.get()) {
+                // Already signed in
+                googleDriveConnected = true;
+                updateSyncStatus();
+                showNotification('Already connected to Google Drive');
+                return;
+            }
+            
+            // Sign in
+            authInstance.signIn().then(function() {
+                googleDriveConnected = true;
+                updateSyncStatus();
+                showNotification('Connected to Google Drive successfully!');
+                
+                // Create or get folder
+                createOrGetDriveFolder();
+            }).catch(function(error) {
+                console.error('Error signing in:', error);
+                showNotification('Failed to connect to Google Drive', 'error');
+            });
+        }
+        
+        function createOrGetDriveFolder() {
+            const folderName = document.getElementById('driveFolderName').value || 'Estimation Dashboard Data';
+            
+            // Check if folder already exists
+            gapi.client.drive.files.list({
+                q: `name='${folderName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`,
+                fields: 'files(id, name)'
+            }).then(function(response) {
+                const folders = response.result.files;
+                if (folders.length > 0) {
+                    // Folder exists
+                    syncFolderId = folders[0].id;
+                    saveAllData();
+                    showNotification(`Using existing folder: ${folderName}`);
+                } else {
+                    // Create new folder
+                    gapi.client.drive.files.create({
+                        resource: {
+                            name: folderName,
+                            mimeType: 'application/vnd.google-apps.folder'
+                        },
+                        fields: 'id'
+                    }).then(function(response) {
+                        syncFolderId = response.result.id;
+                        saveAllData();
+                        showNotification(`Created new folder: ${folderName}`);
+                    }).catch(function(error) {
+                        console.error('Error creating folder:', error);
+                        showNotification('Failed to create folder in Google Drive', 'error');
+                    });
+                }
+            }).catch(function(error) {
+                console.error('Error checking for folder:', error);
+                showNotification('Failed to access Google Drive', 'error');
+            });
+        }
+        
+        function backupDatabaseToDrive() {
+            if (!googleDriveConnected || !syncFolderId) {
+                showNotification('Please connect to Google Drive first', 'error');
+                return;
+            }
+            
+            const fileName = `Estimation_Database_${new Date().toISOString().split('T')[0]}.json`;
+            const fileContent = JSON.stringify(database, null, 2);
+            
+            // Create file metadata
+            const fileMetadata = {
+                name: fileName,
+                parents: [syncFolderId]
+            };
+            
+            // Create file content
+            const media = {
+                mimeType: 'application/json',
+                body: fileContent
+            };
+            
+            // Create or update file
+            gapi.client.drive.files.create({
+                resource: fileMetadata,
+                media: media,
+                fields: 'id'
+            }).then(function(response) {
+                showNotification('Database backed up to Google Drive successfully!');
+                updateSyncStatus();
+            }).catch(function(error) {
+                console.error('Error backing up to Drive:', error);
+                showNotification('Failed to backup to Google Drive', 'error');
+            });
+        }
+        
+        function restoreDatabaseFromDrive() {
+            if (!googleDriveConnected || !syncFolderId) {
+                showNotification('Please connect to Google Drive first', 'error');
+                return;
+            }
+            
+            // Get latest database file
+            gapi.client.drive.files.list({
+                q: `'${syncFolderId}' in parents and name contains 'Estimation_Database' and trashed=false`,
+                orderBy: 'createdTime desc',
+                pageSize: 1,
+                fields: 'files(id, name)'
+            }).then(function(response) {
+                const files = response.result.files;
+                if (files.length === 0) {
+                    showNotification('No database files found in Google Drive', 'error');
+                    return;
+                }
+                
+                const fileId = files[0].id;
+                
+                // Get file content
+                gapi.client.drive.files.get({
+                    fileId: fileId,
+                    alt: 'media'
+                }).then(function(response) {
+                    try {
+                        const importedData = JSON.parse(response.body);
+                        
+                        // Replace existing database
+                        database = importedData;
+                        saveAllData();
+                        updateDatabaseDisplay();
+                        updateDatabaseDropdowns();
+                        
+                        showNotification('Database restored from Google Drive successfully!');
+                    } catch (e) {
+                        console.error('Error parsing database:', e);
+                        showNotification('Failed to parse database from Google Drive', 'error');
+                    }
+                }).catch(function(error) {
+                    console.error('Error getting file content:', error);
+                    showNotification('Failed to download from Google Drive', 'error');
+                });
+            }).catch(function(error) {
+                console.error('Error listing files:', error);
+                showNotification('Failed to access Google Drive', 'error');
+            });
+        }
+        
+        function syncAllToDrive() {
+            if (!googleDriveConnected || !syncFolderId) {
+                showNotification('Please connect to Google Drive first', 'error');
+                return;
+            }
+            
+            const syncData = {
+                projects: allProjects,
+                database: database,
+                syncTime: new Date().toISOString()
+            };
+            
+            const fileName = `Estimation_Backup_${new Date().toISOString().split('T')[0]}.json`;
+            const fileContent = JSON.stringify(syncData, null, 2);
+            
+            // Create file metadata
+            const fileMetadata = {
+                name: fileName,
+                parents: [syncFolderId]
+            };
+            
+            // Create file content
+            const media = {
+                mimeType: 'application/json',
+                body: fileContent
+            };
+            
+            // Create backup file
+            gapi.client.drive.files.create({
+                resource: fileMetadata,
+                media: media,
+                fields: 'id'
+            }).then(function(response) {
+                showNotification('All data synced to Google Drive successfully!');
+                updateSyncStatus();
+            }).catch(function(error) {
+                console.error('Error syncing to Drive:', error);
+                showNotification('Failed to sync to Google Drive', 'error');
+            });
+        }
+        
+        function syncFromDrive() {
+            if (!googleDriveConnected || !syncFolderId) {
+                showNotification('Please connect to Google Drive first', 'error');
+                return;
+            }
+            
+            // Get latest backup file
+            gapi.client.drive.files.list({
+                q: `'${syncFolderId}' in parents and name contains 'Estimation_Backup' and trashed=false`,
+                orderBy: 'createdTime desc',
+                pageSize: 1,
+                fields: 'files(id, name)'
+            }).then(function(response) {
+                const files = response.result.files;
+                if (files.length === 0) {
+                    showNotification('No backup files found in Google Drive', 'error');
+                    return;
+                }
+                
+                const fileId = files[0].id;
+                
+                // Get file content
+                gapi.client.drive.files.get({
+                    fileId: fileId,
+                    alt: 'media'
+                }).then(function(response) {
+                    try {
+                        const syncData = JSON.parse(response.body);
+                        
+                        // Restore data
+                        allProjects = syncData.projects || {};
+                        database = syncData.database || {};
+                        saveAllData();
+                        
+                        updateProjectsDisplay();
+                        updateDatabaseDisplay();
+                        updateDatabaseDropdowns();
+                        updateAbstractProjectsList();
+                        
+                        showNotification('All data restored from Google Drive successfully!');
+                    } catch (e) {
+                        console.error('Error parsing sync data:', e);
+                        showNotification('Failed to parse data from Google Drive', 'error');
+                    }
+                }).catch(function(error) {
+                    console.error('Error getting file content:', error);
+                    showNotification('Failed to download from Google Drive', 'error');
+                });
+            }).catch(function(error) {
+                console.error('Error listing files:', error);
+                showNotification('Failed to access Google Drive', 'error');
+            });
+        }
+        
+        function backupAllToFile() {
+            const backupData = {
+                projects: allProjects,
+                database: database,
+                backupTime: new Date().toISOString()
+            };
+            
+            const blob = new Blob([JSON.stringify(backupData, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Estimation_Full_Backup_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification('All data backed up to file successfully!');
+        }
+        
+        function restoreFromFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const backupData = JSON.parse(e.target.result);
+                    
+                    // Restore data
+                    allProjects = backupData.projects || {};
+                    database = backupData.database || {};
+                    saveAllData();
+                    
+                    updateProjectsDisplay();
+                    updateDatabaseDisplay();
+                    updateDatabaseDropdowns();
+                    updateAbstractProjectsList();
+                    
+                    showNotification('All data restored from file successfully!');
+                    
+                    // Clear file input
+                    document.getElementById('restoreFileInput').value = '';
+                } catch (e) {
+                    console.error('Error parsing backup file:', e);
+                    showNotification('Failed to parse backup file', 'error');
+                }
+            };
+            
+            reader.readAsText(file);
+        }
+        
+        function updateSyncInterval() {
+            const interval = parseInt(document.getElementById('syncInterval').value);
+            
+            // Clear existing interval
+            if (syncInterval) {
+                clearInterval(syncInterval);
+                syncInterval = null;
+            }
+            
+            // Set new interval if > 0
+            if (interval > 0 && googleDriveConnected) {
+                syncInterval = setInterval(() => {
+                    syncAllToDrive();
+                }, interval * 60 * 1000); // Convert minutes to milliseconds
+                
+                showNotification(`Auto-sync set to ${interval} minutes`);
+            }
+            
+            saveAllData();
+        }
+        
+        function updateSyncStatus() {
+            const syncIndicator = document.getElementById('syncIndicator');
+            const syncStatus = document.getElementById('syncStatus');
+            const connectionStatus = document.getElementById('connectionStatus');
+            const cloudSyncStatus = document.getElementById('cloudSyncStatus');
+            
+            // Count projects and database items
+            let projectsCount = 0;
+            let dbItemsCount = 0;
+            
+            for (const projectId in allProjects) {
+                projectsCount += Object.keys(allProjects[projectId]).length;
+            }
+            
+            for (const category in database) {
+                dbItemsCount += database[category].length;
+            }
+            
+            document.getElementById('projectsSynced').textContent = projectsCount;
+            document.getElementById('dbItemsSynced').textContent = dbItemsCount;
+            
+            if (googleDriveConnected) {
+                syncIndicator.className = 'sync-indicator syncing';
+                syncStatus.textContent = 'Connected to Google Drive';
+                connectionStatus.textContent = 'Connected';
+                connectionStatus.style.color = '#27ae60';
+                cloudSyncStatus.textContent = 'Connected to Google Drive';
+                cloudSyncStatus.style.color = '#27ae60';
+            } else if (gapiInitialized) {
+                syncIndicator.className = 'sync-indicator';
+                syncStatus.textContent = 'Ready to connect';
+                connectionStatus.textContent = 'Ready to connect';
+                connectionStatus.style.color = '#f39c12';
+                cloudSyncStatus.textContent = 'Ready to connect to Google Drive';
+                cloudSyncStatus.style.color = '#f39c12';
+            } else {
+                syncIndicator.className = 'sync-indicator error';
+                syncStatus.textContent = 'Local Storage Only';
+                connectionStatus.textContent = 'Not Connected';
+                connectionStatus.style.color = '#e74c3c';
+                cloudSyncStatus.textContent = 'Not connected to Google Drive';
+                cloudSyncStatus.style.color = '#e74c3c';
+            }
+        }
+        
+        // PRINT FUNCTIONS
+        
+        function printEstimation() {
+            // Store original display states
+            const originalTable = document.getElementById('estimationTable').cloneNode(true);
+            
+            // Prepare table for printing
+            const printTable = document.getElementById('estimationTable');
+            printTable.className = 'print-table';
+            
+            // Hide action columns
+            const actionColumns = printTable.querySelectorAll('th.no-print, td.no-print');
+            actionColumns.forEach(col => {
+                col.style.display = 'none';
+            });
+            
+            // Convert inputs to text for printing
+            const inputs = printTable.querySelectorAll('input, select, textarea');
+            inputs.forEach(input => {
+                const value = input.type === 'number' ? 
+                    (parseFloat(input.value) || 0).toFixed(2) : 
+                    input.value;
+                
+                const textNode = document.createTextNode(value);
+                const td = input.closest('td');
+                if (td) {
+                    td.innerHTML = '';
+                    td.appendChild(textNode);
+                }
+            });
+            
+            // Show letter preview if available
+            const letterPreview = document.getElementById('letterPreview');
+            if (letterPreview.style.display !== 'none') {
+                letterPreview.style.display = 'block';
+            }
+            
+            // Print
+            window.print();
+            
+            // Restore original table
+            const tableContainer = document.getElementById('estimationTable').parentNode;
+            tableContainer.innerHTML = '';
+            tableContainer.appendChild(originalTable);
+            
+            // Reattach event listeners
+            const rows = document.querySelectorAll('#tableBody tr');
+            rows.forEach(row => {
+                attachRowEventListeners(row);
+            });
+            
+            // Hide letter preview
+            letterPreview.style.display = 'none';
+        }
+        
+        // UTILITY FUNCTIONS
+        
+        function executeDelete() {
+            if (deleteCallback) {
+                deleteCallback();
+                deleteCallback = null;
+            }
+            document.getElementById('deleteModal').style.display = 'none';
+        }
+        
+        function showNotification(message, type = 'success') {
+            const notification = document.getElementById('notification');
+            notification.textContent = message;
+            notification.className = 'notification';
+            
+            if (type === 'error') {
+                notification.classList.add('error');
+            } else if (type === 'warning') {
+                notification.classList.add('warning');
+            }
+            
+            notification.style.display = 'block';
+            
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+        
+        function exportProject(projectId, projectType) {
+            if (allProjects[projectId] && allProjects[projectId][projectType]) {
+                const project = allProjects[projectId][projectType];
+                const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Project_${projectId}_${projectType}_${new Date().toISOString().split('T')[0]}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                
+                showNotification(`Project "${project.name}" exported successfully!`);
+            }
+        }
+        
+        function exportToExcel() {
+            if (!currentProject) {
+                showNotification('No project loaded. Please create or load a project first.', 'error');
+                return;
+            }
+            
+            let csvContent = "Item Description,Unit,Quantity,Basic Rate,Ref 1 Rate,Ref 1 Type,Ref 1 %,Ref 1 Text,Ref 2 Rate,Ref 2 Type,Ref 2 %,Ref 2 Text,Ref 3 Rate,Ref 3 Type,Ref 3 %,Ref 3 Text,Average Rate with GST,Total\n";
+            
+            const rows = document.querySelectorAll('#tableBody tr');
+            rows.forEach(row => {
+                const cells = [];
+                
+                cells.push(`"${row.querySelector('.item-desc').value}"`);
+                cells.push(`"${row.querySelector('.item-unit').value}"`);
+                cells.push(row.querySelector('.item-qty').value);
+                cells.push(row.querySelector('.basic-rate').value);
+                
+                // Reference 1
+                cells.push(row.querySelectorAll('.ref-rate')[0].value);
+                cells.push(row.querySelectorAll('.ref-type')[0].value);
+                cells.push(row.querySelectorAll('.ref-percent')[0].value);
+                cells.push(`"${row.querySelectorAll('.ref-text')[0].value}"`);
+                
+                // Reference 2
+                cells.push(row.querySelectorAll('.ref-rate')[1].value);
+                cells.push(row.querySelectorAll('.ref-type')[1].value);
+                cells.push(row.querySelectorAll('.ref-percent')[1].value);
+                cells.push(`"${row.querySelectorAll('.ref-text')[1].value}"`);
+                
+                // Reference 3
+                cells.push(row.querySelectorAll('.ref-rate')[2].value);
+                cells.push(row.querySelectorAll('.ref-type')[2].value);
+                cells.push(row.querySelectorAll('.ref-percent')[2].value);
+                cells.push(`"${row.querySelectorAll('.ref-text')[2].value}"`);
+                
+                cells.push(row.querySelector('.avg-rate').textContent);
+                cells.push(row.querySelector('.item-total').textContent);
+                
+                csvContent += cells.join(',') + '\n';
+            });
+            
+            // Add project info
+            csvContent += `\n\nProject Information\n`;
+            csvContent += `Project Name,${currentProject.name}\n`;
+            csvContent += `Project ID,${currentProject.id}\n`;
+            csvContent += `Type,${currentProject.type}\n`;
+            csvContent += `Plan Head,${currentProject.planHead || ''}\n`;
+            csvContent += `Financial Year,${currentProject.financialYear || ''}\n`;
+            
+            // Add charges
+            if (charges.length > 0) {
+                csvContent += "\n\nAdditional Charges\n";
+                charges.forEach(charge => {
+                    csvContent += `"${charge.name}",${charge.formula || ''},${charge.value}\n`;
+                });
+            }
+            
+            // Add summary
+            const subtotal = Array.from(document.querySelectorAll('.item-total')).reduce((sum, cell) => sum + (parseFloat(cell.textContent) || 0), 0);
+            const chargesTotal = charges.reduce((sum, charge) => sum + charge.value, 0);
+            const grandTotal = subtotal + chargesTotal;
+            
+            csvContent += `\n\nSummary\n`;
+            csvContent += `Subtotal,${subtotal.toFixed(2)}\n`;
+            csvContent += `Additional Charges,${chargesTotal.toFixed(2)}\n`;
+            csvContent += `Grand Total,${grandTotal.toFixed(2)}\n`;
+            
+            // Create download link
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Estimation_${currentProject.id}_${currentProject.type}_${new Date().toISOString().split('T')[0]}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification('Exported to Excel successfully!');
+        }
+        
+        // Make functions available globally
+        window.loadProject = loadProject;
+        window.exportProject = exportProject;
+        window.addItemToEstimation = addItemToEstimation;
+        window.editDatabaseItem = editDatabaseItem;
+        window.confirmDeleteDbItem = confirmDeleteDbItem;
+        window.confirmDeleteProject = confirmDeleteProject;
+    </script>
+</body>
+</html>
